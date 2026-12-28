@@ -73,14 +73,14 @@ export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: strin
 
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
-    let list = soloNoCalif ? rows.filter((r) => r.motivo !== "Calificada") : rows;
+    let list = soloNoCalif ? rows.filter((r) => r.tipo === "No calificada") : rows;
     if (t) list = list.filter((r) => COLS.some(([, get]) => get(r).toLowerCase().includes(t)));
     return list;
   }, [rows, q, soloNoCalif]);
 
   const calificadas = rows.filter((r) => r.motivo === "Calificada").length;
-  const noCalif = rows.length - calificadas;
-  const reagendas = rows.filter((r) => r.reagenda).length;
+  const cercanas = rows.filter((r) => r.motivo?.startsWith("Reagenda")).length; // 28-12: calificado que reagendó antes de 14 días
+  const noCalif = rows.length - calificadas - cercanas;
 
   return (
     <section className="card table-card agendas-card" aria-busy={loading}>
@@ -88,7 +88,7 @@ export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: strin
         <div className="agendas-title">
           <span className="chart-title">Agendas brutas</span>
           <span className="count-pill">{rows.length}</span>
-          <span className="muted small">{calificadas} calificadas · {noCalif} no calificadas · {reagendas} reagendas</span>
+          <span className="muted small">{calificadas} calificadas · {noCalif} no calificadas · {cercanas} reagendas de menos de 2 semanas (no suman)</span>
         </div>
         <div className="agendas-ctrl">
           <label className="check">

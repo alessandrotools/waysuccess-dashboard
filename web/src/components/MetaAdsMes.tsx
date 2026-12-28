@@ -90,10 +90,8 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
   const diasRest = Math.max(1, finMes - ahora.getDate() + 1);
   const faltan = Math.max(0, metaCalif - calif);
   const nombreMes = ahora.toLocaleString("es", { month: "long" });
-  // 23-12: split nuevas vs reagendas (las reagendas cuentan en el total)
+  // 28-12: una reagenda suma solo si pasaron 14 días o más (lo filtra la base)
   const reag = row?.reag ?? 0;
-  const nuevas = calif - reag;
-  const pctNuevas = metaCalif > 0 ? Math.round((nuevas / metaCalif) * 100) : 0;
 
   return (
     <section className="card meta-mes" aria-busy={!row}>
@@ -109,7 +107,7 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
         meta={metaCalif}
         ritmo={esperado(meta.dfy, ahora) + esperado(meta.jessik, ahora)}
         fmt={(n) => num(Math.round(n))}
-        detalle={`${num(nuevas)} nuevas + ${num(reag)} reagendas · solo nuevas ${num(nuevas)}/${num(metaCalif)} = ${pctNuevas}% · DFY ${num(row?.dfy ?? 0)}/${sum(meta.dfy)} · JessiK ${num(row?.jessik ?? 0)}/${sum(meta.jessik)} · faltan ${num(faltan)} en ${diasRest} días → ${(faltan / diasRest).toFixed(1)}/día`}
+        detalle={`${num(reag)} volvieron tras 2 semanas · DFY ${num(row?.dfy ?? 0)}/${sum(meta.dfy)} · JessiK ${num(row?.jessik ?? 0)}/${sum(meta.jessik)} · faltan ${num(faltan)} en ${diasRest} días → ${(faltan / diasRest).toFixed(1)}/día`}
       />
       <Barra
         titulo="Inversión"

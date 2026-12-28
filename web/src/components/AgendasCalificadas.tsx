@@ -21,7 +21,7 @@ interface Row {
   utm_campaign: string | null;
   utm_content: string | null;
   timezone: string | null;
-  /** 23-12 (solo Ads): cita nueva de un contacto que ya tenía cita previa. Cuenta igual, se marca. */
+  /** 28-12 (solo Ads): volvió a agendar 14 días o más después. Las reagendas más cercanas no vienen en la lista. */
   reagenda?: boolean;
   pieza?: string | null;
   /** 07-12: último toque = la pieza con la que agendó */
@@ -119,7 +119,7 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
         <div className="agendas-title">
           <span className="chart-title">{org && todas ? "Agendas orgánicas" : org ? "Agendas calificadas orgánicas" : "Agendas calificadas"}</span>
           <span className="count-pill">{rows.length}</span>
-          <span className="muted small">{dfy} DFY · {jessik} JessiK{org && todas ? ` · ${nocal} no calificadas` : ""}{!org && reagendas ? ` · ${reagendas} reagendas` : ""}</span>
+          <span className="muted small">{dfy} DFY · {jessik} JessiK{org && todas ? ` · ${nocal} no calificadas` : ""}{!org && reagendas ? ` · ${reagendas} volvieron tras 2 semanas` : ""}</span>
         </div>
         <div className="agendas-ctrl">
           {org && (

@@ -11,6 +11,7 @@ import { Seguimientos } from "./components/tabs/Seguimientos";
 import { Metas } from "./components/tabs/Metas";
 import { Cobranza } from "./components/tabs/Cobranza";
 import { Ads } from "./components/tabs/Ads";
+import { ControlDiario } from "./components/tabs/ControlDiario";
 import { Organico } from "./components/tabs/Organico";
 import { CentroComercial } from "./components/CentroComercial";
 
@@ -73,11 +74,11 @@ function rangeFor(p: Preset): [string, string] {
 
 // ───────── Pestañas ─────────
 // 16-11 (dueño): fuera Tendencias, Ciclo, Clientes, Números, Gráficos y Hoy (Hoy ya es un filtro de período)
-type Tab = "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
+type Tab = "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
 const TABS: [Tab, string][] = [
-  ["resumen", "Resumen"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Ads"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
+  ["resumen", "Resumen"], ["diario", "Control diario"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Ads"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
 ];
-const SIN_PERIODO: Tab[] = ["centro"];
+const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Control diario tiene su propio selector de día
 
 // ───────── Estado en la URL (filtros, pestaña y período se comparten con el enlace) ─────────
 function leerURL() {
@@ -142,7 +143,7 @@ export function Dashboard({ email }: { email: string }) {
   // Closer: solo sus números (Equipo filtrado a él) + sus seguimientos y cobranza. Laura (finanzas): lo operativo,
   // hasta que Rod lo monte en su project tracker.
   const PORROL: Record<string, Tab[]> = {
-    owner: vistaTotal ? ["resumen", "equipo", "ads", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
+    owner: vistaTotal ? ["resumen", "diario", "equipo", "ads", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
     closer: ["equipo", "seguimientos", "cobranza"],
     finanzas: ["equipo", "seguimientos", "metas", "cobranza"],
   };
@@ -290,6 +291,7 @@ export function Dashboard({ email }: { email: string }) {
         {err && <p className="error">Error: {err}</p>}
         {d && !permitidas.includes(tab) ? <div className="vacio">Sin acceso a esta sección.</div>
           : tab === "centro" ? <CentroComercial isOwner={esOwner} reloadKey={reloadKey} />
+          : tab === "diario" && esOwner ? <ControlDiario reloadKey={reloadKey} />
           : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />
           : !props ? <div className="vacio">Cargando datos…</div>

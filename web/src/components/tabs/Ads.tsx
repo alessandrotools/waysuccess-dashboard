@@ -133,7 +133,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
     [cierres],
   );
 
-  // 23-12: split nuevas vs reagendas (las reagendas cuentan en el total, solo se marcan)
+  // 23-12: split nuevas vs reagendas en Agendas. 28-12: en Calificadas, una reagenda suma solo desde los 14 días
   const agReag = total.agendas_reag ?? 0;
   const calReag = (total.calificadas_reag ?? 0) + (total.calificadas_jessik_reag ?? 0);
   const split = (tot: number, reag: number) => (reag > 0 ? ` · ${num(tot - reag)} nuevas · ${num(reag)} reag` : "");
@@ -141,7 +141,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
   const kpis: [string, string, string?][] = [
     ["Inversión", money(total.spend)],
     ["Agendas", num(total.agendas), `${money(costPer(total.spend, total.agendas))} c/u${split(total.agendas, agReag)}`],
-    ["Agendas calificadas", num(calif(total)), `${money(costPer(total.spend, calif(total)))} por agenda calificada · ${pct(ratio(calif(total), total.agendas), 0)} de las agendas${split(calif(total), calReag)}`],
+    ["Agendas calificadas", num(calif(total)), `${money(costPer(total.spend, calif(total)))} por agenda calificada · ${pct(ratio(calif(total), total.agendas), 0)} de las agendas${calReag > 0 ? ` · ${num(calReag)} volvieron tras 2 semanas` : ""}`],
     ["Asistencias", num(total.asistencias), show
       ? `Show rate ${pct(ratio(show.asistencias, show.pasadas), 0)} · ${num(show.asistencias)} de ${num(show.pasadas)} llamadas que ya pasaron · ${num(show.por_venir)} por venir`
       : undefined],
