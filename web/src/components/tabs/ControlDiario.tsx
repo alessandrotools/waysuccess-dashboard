@@ -92,7 +92,7 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
 
   // Qué se rompió, en el orden en que se ataca: primero si el dato es confiable; después, la cadena de punta a punta.
   const metricas = useMemo(() => (d ? medir(d, g, dia) : []), [d, g, dia]);
-  const roto = metricas.filter((x) => x.estado === "mal"), faltan = metricas.filter((x) => x.estado === "falta");
+  const roto = metricas.filter((x) => x.estado === "mal"), faltan = metricas.filter((x) => x.estado === "falta" || x.estado === "ver");
   const cerrarProt = useCallback(() => setProt(null), []);
 
   const mover = (n: number) => setDia((x) => iso(addDays(new Date(`${x}T12:00:00`), n)));

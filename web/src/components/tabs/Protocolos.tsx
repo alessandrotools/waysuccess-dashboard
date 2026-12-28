@@ -10,8 +10,8 @@ import { META, type DatosGestion } from "./Gestion";
 type Clave = "contacto" | "mismo_dia" | "asistencia" | "oferta" | "pide_pago" | "cierre" | "proxima_fecha" | "sin_resultado" | "agendas" | "calidad" | "cobrado";
 interface Protocolo { clave: string; nombre: string; meta: string; dueno: string; primero: string; causas: { si: string; es: string; haz: string }[]; hoy: string[]; frase: string | null; arreglada: string; si_no: string; fuente: string }
 const P = textos as Protocolo[];
-export interface Metrica { clave: Clave; estado: "mal" | "falta" | "ok" | "poco"; valor: string; lee: string; titulo: string; quien: string }
-const ESTADO: Record<Metrica["estado"], [string, string]> = { mal: ["Rota", "cd-mal"], falta: ["Falta el dato", "cd-falta"], ok: ["En meta", "cd-ok"], poco: ["Pocos casos", "muted"] };
+export interface Metrica { clave: Clave; estado: "mal" | "falta" | "ver" | "ok" | "poco"; valor: string; lee: string; titulo: string; quien: string }
+const ESTADO: Record<Metrica["estado"], [string, string]> = { mal: ["Rota", "cd-mal"], falta: ["Falta el dato", "cd-falta"], ver: ["Revisar", "cd-falta"], ok: ["En meta", "cd-ok"], poco: ["Pocos casos", "muted"] };
 
 const TZ = "America/Santiago";
 const diaDe = (s: string) => new Date(s).toLocaleDateString("en-CA", { timeZone: TZ });
@@ -49,12 +49,12 @@ export function medir(d: Datos, g: DatosGestion | null, dia: string): Metrica[] 
   pon("proxima_fecha", sf.length ? "mal" : "ok", num(sf.length), `${sf.length} ${sf.length === 1 ? "oportunidad" : "oportunidades"} sin próxima fecha`, "Asistieron en los últimos 14 días y siguen abiertas.", cuenta(sf));
   if (g) {
     const m = g.metas, [y, mm, dd] = dia.split("-").map(Number);
-    if (m) { const toca = Math.round(m.agendas * dd / new Date(y, mm, 0).getDate()); pon("agendas", d.agendas_mes < toca ? "mal" : "ok", `${num(d.agendas_mes)} de ${num(m.agendas)}`, `${num(d.agendas_mes)} agendas DFY en el mes`, `A esta altura tocan ${num(toca)} para llegar a ${num(m.agendas)}.`); }
+    if (m) { const toca = Math.round(m.agendas * dd / new Date(y, mm, 0).getDate()); pon("agendas", d.agendas_mes < toca ? "mal" : "ok", `${num(d.agendas_mes)} de ${num(m.agendas)}`, `${num(d.agendas_mes)} agendas DFY en el mes`, `A esta altura tocan ${num(toca)} para llegar a ${num(m.agendas)}${m.mes.slice(0, 7) === dia.slice(0, 7) ? "" : ", la meta de enero"}.`); }
     const vino = g.llamadas.filter((x) => x.resultado === "asistio"), obj = vino.filter((x) => x.objecion || x.cerro), sin = obj.filter((x) => /capacidad de pago|socio|no califica/i.test(x.objecion ?? ""));
     pon("calidad", obj.length < 10 ? "poco" : sin.length / obj.length > 0.1 ? "mal" : "ok", obj.length ? `${obj.length - sin.length} de ${obj.length} listos` : "—", `${sin.length} de ${obj.length} llegaron sin dinero o sin quien decide`, `Según la objeción cargada en 14 días. ${vino.length - obj.length} asistencias no la tienen.`, cuenta(sin));
   }
   const ve = d.ventas_mes.reduce((a, x) => ({ v: a.v + Number(x.vendido), c: a.c + Number(x.cobrado) }), { v: 0, c: 0 });
-  pon("cobrado", !ve.v ? "poco" : ve.c < ve.v ? "mal" : "ok", ve.v ? `${money(ve.c)} de ${money(ve.v)}` : "—", `Cobrado ${money(ve.c)} de ${money(ve.v)} vendidos en el mes`, "Si es en cuotas, comprobar que no haya ninguna vencida.");
+  pon("cobrado", !ve.v ? "poco" : ve.c < ve.v ? "ver" : "ok", ve.v ? `${money(ve.c)} de ${money(ve.v)}` : "—", `Cobrado ${money(ve.c)} de ${money(ve.v)} vendidos en el mes`, "Si es en cuotas, comprobar que no haya ninguna vencida.");
   return L;
 }
 
