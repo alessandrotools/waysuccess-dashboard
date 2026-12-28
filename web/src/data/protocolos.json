@@ -1,0 +1,478 @@
+[
+ {
+  "clave": "contacto",
+  "nombre": "Minutos al primer contacto",
+  "meta": "5 minutos o menos. Alarma: más de 10.",
+  "dueno": "Laura",
+  "primero": "Fijate si los minutos están cargados y si el lead entró dentro del turno: sin dato, o de noche, no es una demora.",
+  "causas": [
+   {
+    "si": "Hay agendas sin minutos cargados.",
+    "es": "Falta el dato. No sabés si hubo demora.",
+    "haz": "Laura carga los minutos apenas escribe. Es 1 minuto por agenda, no al final del día."
+   },
+   {
+    "si": "Las demoras son de agendas que entraron fuera del turno.",
+    "es": "Es el horario, no la persona.",
+    "haz": "Llamalas en los primeros 30 minutos del turno, de la más nueva a la más vieja. Medilas aparte."
+   },
+   {
+    "si": "La demora cae mientras Laura está en otro triaje.",
+    "es": "Se juntaron dos leads.",
+    "haz": "El closer disponible del turno hace el primer contacto si pasan 5 minutos. Laura le avisa con un mensaje."
+   },
+   {
+    "si": "Laura estaba libre y pasaron más de 5 minutos.",
+    "es": "La agenda nueva no fue lo primero.",
+    "haz": "Mensaje y llamada por WhatsApp enseguida, sin esperar respuesta. Practicá esa apertura 5 veces, 10 minutos."
+   },
+   {
+    "si": "Se escribe rápido y el lead no contesta.",
+    "es": "Mala hora o un solo intento.",
+    "haz": "Llamá dos veces seguidas. Otro intento hoy a otra hora y uno mañana. Si no contesta, la cita sigue en pie."
+   }
+  ],
+  "hoy": [
+   "Laura: contactá ahora a todas las agendas sin primer contacto, de la más nueva a la más vieja (5 min cada una).",
+   "Laura: cargá los minutos que faltan de hoy y de ayer (10 min).",
+   "Agus: mirá a qué hora cayó cada demora de los últimos 7 días (10 min).",
+   "Agus: dejá dicho qué closer cubre a Laura en cada turno de hoy (5 min)."
+  ],
+  "frase": "Hola [nombre], soy Laura de 300X. Vi que agendaste una llamada con nosotros. ¿Te llamo por aquí ahora? Son 10 minutos.",
+  "arreglada": "5 días hábiles seguidos con 8 de cada 10 agendas del turno contactadas en 5 minutos o menos y ninguna en más de 10. Mínimo 15 agendas, todas con minutos cargados.",
+  "si_no": "Agus acompaña un turno de Laura durante 1 hora y ve dónde se va el tiempo. Después, un closer cubre fijo la franja con más demoras.",
+  "fuente": "Hormozi, $100M Sales Teams · Cole Gordon, curso de setters 2026 · playbook final · umbral de salida: nuestro"
+ },
+ {
+  "clave": "mismo_dia",
+  "nombre": "Agendas para el mismo día",
+  "meta": "Que suba cada semana. Siempre para hoy; como último, mañana.",
+  "dueno": "Laura",
+  "primero": "Mirá a qué hora entró cada agenda: la que entra al final del día no puede ser para hoy.",
+  "causas": [
+   {
+    "si": "El calendario muestra días después de mañana, o hay más de un calendario.",
+    "es": "Está mal configurado.",
+    "haz": "Agus lo deja en un solo calendario, solo hoy y mañana, con turnos de 30 minutos. Son 15 minutos."
+   },
+   {
+    "si": "Hoy no queda ningún horario libre.",
+    "es": "Faltan lugares, no ganas.",
+    "haz": "Abrí más turnos de 30 minutos hoy y confirmá qué closer está disponible para recibir traspasos."
+   },
+   {
+    "si": "Había lugar hoy y el lead eligió mañana.",
+    "es": "Nadie intentó adelantarla.",
+    "haz": "Laura lo llama en 5 minutos o menos y le propone hacerla ahora. Si no puede, le da dos horarios de hoy."
+   },
+   {
+    "si": "El lead no puede ahora: falta quien decide o no está en un lugar tranquilo.",
+    "es": "No está listo para la llamada completa.",
+    "haz": "Megatriaje de 15 minutos y cita con quien decide, hoy o mañana, antes de cortar."
+   },
+   {
+    "si": "Alguien no vino y ese espacio quedó vacío.",
+    "es": "El hueco no se usó.",
+    "haz": "El closer le avisa a Laura en el momento. Ella llama a los agendados de mañana y les ofrece ese espacio."
+   }
+  ],
+  "hoy": [
+   "Laura: llamá a todos los agendados de mañana y ofreceles hacerla hoy (3 min cada uno).",
+   "Agus: revisá como si fueras un lead qué horarios muestra el calendario, desde el teléfono (5 min).",
+   "Closers: avísenle a Laura apenas se libere un espacio (1 min).",
+   "Agus: contá cuántas de las de mañana tenían lugar hoy (10 min)."
+  ],
+  "frase": "Vi que agendaste para mañana, ¿sería una locura si la hacemos ahora?",
+  "arreglada": "Sube 2 semanas seguidas, con 20 agendas DFY o más en cada una.",
+  "si_no": "Compará si las de hoy asisten más que las de mañana. En noviembre y diciembre no vimos una diferencia clara. Si sigue igual, poné el esfuerzo en contactar a todos antes de la cita.",
+  "fuente": "Hormozi, $100M Sales Teams · playbook final (calendario «para ya») · dato de asistencia según la espera: nuestro"
+ },
+ {
+  "clave": "asistencia",
+  "nombre": "Asistencia",
+  "meta": "70 % o más. Alarma: menos de 60 %.",
+  "dueno": "Laura hasta el traspaso; el closer desde que recibe la cita",
+  "primero": "Comprobá que todas las citas pasadas tengan resultado cargado y mirá DFY solo: con citas sin cargar, el porcentaje no vale.",
+  "causas": [
+   {
+    "si": "Los que faltaron no tuvieron contacto antes de la cita.",
+    "es": "Llegaron fríos: nadie habló con ellos.",
+    "haz": "Laura hace el triaje del 100 %, 15 minutos con cámara. Empezá por los de hoy y mañana."
+   },
+   {
+    "si": "Hubo contacto, pero tardó más de 10 minutos.",
+    "es": "El lead se enfrió.",
+    "haz": "Primero levantá los minutos al primer contacto. Este número viene después."
+   },
+   {
+    "si": "Laura lo pasó y el closer no escribió.",
+    "es": "El lead no sabe con quién va a hablar.",
+    "haz": "El closer escribe en los 5 minutos siguientes: quién es y un caso parecido. El día de la cita, otro mensaje 1 hora antes."
+   },
+   {
+    "si": "No aceptó la invitación, o falta quien decide.",
+    "es": "No hay un compromiso real.",
+    "haz": "La invitación se acepta con Laura en línea. Si decide otra persona, se agenda con los dos, hoy o mañana."
+   },
+   {
+    "si": "Se hizo todo y faltan sobre todo los de un mismo anuncio.",
+    "es": "El anuncio promete otra cosa o trae curiosos.",
+    "haz": "Agus lo ve con Emi 15 minutos, con las citas de ese anuncio. Con menos de 30 es una pista, no una conclusión."
+   }
+  ],
+  "hoy": [
+   "Laura: hablá con todos los de hoy y mañana que no confirmaron (5 min cada uno).",
+   "Cada closer: escribiles a tus citas de hoy con un caso parecido (10 min).",
+   "Closer: si a los 5 minutos no entró, llamalo por WhatsApp y ofrecele dos horarios, hoy o mañana (5 min).",
+   "Agus: separá los que faltaron entre contactados y no contactados (15 min)."
+  ],
+  "frase": "Te espera [closer] el [día] a las [hora]. ¿La aceptas ahora mientras hablamos?",
+  "arreglada": "70 % o más en 14 días, con 40 citas DFY o más y ninguna sin resultado.",
+  "si_no": "Agus y Laura llaman a 10 que faltaron y les preguntan qué pasó. Se cambia una sola cosa: el primer mensaje, el triaje o el anuncio.",
+  "fuente": "Hormozi, $100M Sales Teams · Cole Gordon, video de asistencia 2026 · playbook final · señal de contacto previo y umbral de salida: nuestro"
+ },
+ {
+  "clave": "oferta",
+  "nombre": "Oferta hecha",
+  "meta": "90 % o más de los que asisten. Alarma: menos de 80 %.",
+  "dueno": "El closer",
+  "primero": "Mirá si la oferta está cargada: «sin dato» no es «no». Y cada «no» tiene que decir qué faltó: dinero, quien decide, necesidad o momento.",
+  "causas": [
+   {
+    "si": "Asistió y la oferta aparece sin dato.",
+    "es": "Falta cargar.",
+    "haz": "El closer lo completa hoy, 2 minutos por llamada. Recién ahí mirá el porcentaje."
+   },
+   {
+    "si": "No hubo oferta porque faltaba quien decide.",
+    "es": "Se descubrió tarde.",
+    "haz": "Preguntalo en el primer minuto. Si falta, sumalo ahora o agendá con los dos, hoy o mañana. Sin esa persona no se dice el precio."
+   },
+   {
+    "si": "No hubo oferta porque no podía pagar o no era el momento.",
+    "es": "El filtro falló antes del closer.",
+    "haz": "Pasalo a «Calidad de los leads». Laura revisa esos casos con el closer, 10 minutos."
+   },
+   {
+    "si": "La llamada terminó sin llegar al precio, o el precio salió después del minuto 45.",
+    "es": "El diagnóstico se comió el tiempo.",
+    "haz": "Al minuto 20 pasá al caso parecido. La explicación, en 2 minutos. Practicá ese paso 3 veces."
+   },
+   {
+    "si": "Cumplía todo y el closer igual no ofreció.",
+    "es": "Decidió por el lead.",
+    "haz": "Regla: el que asiste y cumple, recibe oferta. Corrección de 15 minutos sobre el minuto exacto en que se frenó."
+   }
+  ],
+  "hoy": [
+   "Cada closer: completá la oferta y el motivo en tus llamadas sin dato (2 min cada una).",
+   "Agus: escuchá los últimos 10 minutos de 2 llamadas sin oferta (20 min).",
+   "Agus y el closer: corrijan un solo minuto de esa llamada (15 min).",
+   "Closers: llamen hoy a los que cumplían y no recibieron oferta (10 min cada uno)."
+  ],
+  "frase": "Si [persona] tiene que estar para decidir, ¿se puede sumar ahora? Si no, agendemos ya una llamada con los dos.",
+  "arreglada": "90 % o más en 14 días, con 20 asistencias DFY o más, y cada «no» con su motivo.",
+  "si_no": "Agus escucha 5 llamadas sin oferta completas. Si el motivo se repite en todos los closers, se corrige el triaje; si es de una persona, se entrena esa parte.",
+  "fuente": "Hormozi, $100M Sales Teams · playbook final (regla de oferta y condiciones) · tiempos del guion y umbral de salida: nuestro"
+ },
+ {
+  "clave": "pide_pago",
+  "nombre": "Pidió el pago",
+  "meta": "100 % de las llamadas con oferta.",
+  "dueno": "El closer",
+  "primero": "Comprobá que el dato esté cargado y escuchá el minuto del precio: decir cuánto cuesta no es pedir el pago.",
+  "causas": [
+   {
+    "si": "Está cargado «sí», pero en la grabación solo se dice el precio.",
+    "es": "Cada uno entiende algo distinto por «pedir».",
+    "haz": "Definilo hoy: pedir es preguntar por el contrato o mandar el link en la llamada. Son 5 minutos en la reunión diaria."
+   },
+   {
+    "si": "Dice el precio y sigue hablando.",
+    "es": "Le cuesta el silencio.",
+    "haz": "Precio, pregunta y 8 segundos de silencio. Practicalo 3 veces en voz alta, 8 minutos."
+   },
+   {
+    "si": "El lead venía con dudas y el closer no se animó.",
+    "es": "Llegó al precio sin convencerlo.",
+    "haz": "Antes del precio pedí la nota del 1 al 10. Con menos de 8, preguntá qué le falta y resolvelo."
+   },
+   {
+    "si": "El precio salió en los últimos minutos.",
+    "es": "No quedó tiempo para cerrar.",
+    "haz": "Reservá los últimos 10 minutos para precio y pago. Anotá la hora a la que tenés que llegar al precio."
+   },
+   {
+    "si": "Dijo que sí y quedó en mandarle el link después.",
+    "es": "Se cortó antes de cobrar.",
+    "haz": "Mandá el contrato y el link en la llamada y quedate hasta ver el pago confirmado."
+   }
+  ],
+  "hoy": [
+   "Agus: escuchá el minuto del precio de una llamada con oferta por closer (5 min cada una).",
+   "Agus y cada closer: practiquen precio, pregunta y silencio 3 veces (15 min).",
+   "Cada closer: usalo en la próxima llamada de hoy y cargá si pediste el pago (1 min).",
+   "Closers: llamen hoy a los que recibieron oferta y no se les pidió (10 min cada uno)."
+  ],
+  "frase": "¿A nombre de quién hacemos el contrato?",
+  "arreglada": "100 % durante 10 días hábiles, con 15 ofertas o más y 5 comprobadas escuchando la grabación.",
+  "si_no": "Toda la práctica de la reunión diaria pasa a ser precio, pedido y silencio, 10 minutos por día durante una semana. Agus escucha en vivo una llamada por closer.",
+  "fuente": "Hormozi, $100M Sales Teams (pedir y callarse 8 segundos) · Cole Gordon, cierre · guion y umbral de salida: nuestro"
+ },
+ {
+  "clave": "cierre",
+  "nombre": "Cierre sobre asistencias",
+  "meta": "15 % mínimo, 20 % plan.",
+  "dueno": "El closer; si le pasa a todos, Agus",
+  "primero": "Comprobá que todas las ventas y asistencias estén cargadas. Con menos de 30 asistencias se corrige la llamada, no se juzga al closer.",
+  "causas": [
+   {
+    "si": "Hay llamadas con oferta en las que no se pidió el pago.",
+    "es": "Falta pedir, no falta convencer.",
+    "haz": "Levantá primero «Pidió el pago»."
+   },
+   {
+    "si": "Llegan sin dinero, sin quien decide o con muchas preguntas básicas.",
+    "es": "No estaban listos.",
+    "haz": "Laura completa el triaje y les manda un caso parecido antes de la cita. Los que faltan, a «Calidad de los leads»."
+   },
+   {
+    "si": "La misma objeción se repite con todos los closers.",
+    "es": "Puede ser la oferta o cómo se explica.",
+    "haz": "Agus junta la frase exacta de 10 llamadas perdidas, 30 minutos. Decide si se cambia la explicación o la oferta."
+   },
+   {
+    "si": "Con leads parecidos, a uno se le cae siempre en la misma parte.",
+    "es": "Falla una parte del guion.",
+    "haz": "Ubicá la primera que falla: apertura, diagnóstico, explicación o cierre. Corregí solo esa, 15 minutos."
+   },
+   {
+    "si": "Queda en «es caro» o «lo voy a pensar».",
+    "es": "No se llegó a la duda real.",
+    "haz": "Preguntá si es caro contra su presupuesto o contra otra propuesta. Resolvé esa duda y volvé a pedir el pago. Sin descuentos."
+   }
+  ],
+  "hoy": [
+   "Agus: leé las objeciones de los últimos 14 días y marcá la más repetida (15 min).",
+   "Agus: escuchá una llamada perdida desde el precio hasta el final (15 min).",
+   "Agus y ese closer: corrijan un minuto exacto y practíquenlo 3 veces (15 min).",
+   "Todos: practiquen en parejas la objeción más repetida en la reunión diaria (10 min)."
+  ],
+  "frase": "Fuera del dinero, ¿hay algo más que te frene para empezar?",
+  "arreglada": "15 % o más en 30 días, con 40 asistencias DFY o más. El plan se cumple con 20 %.",
+  "si_no": "Compará 3 ventas con 3 perdidas parecidas y buscá qué fue distinto. Cambiá una sola cosa y medila 14 días.",
+  "fuente": "Hormozi, $100M Sales Teams (guía de diagnóstico y 5 objeciones) · Javier Ramírez Lugo, con Darren Lee · umbral de salida: nuestro"
+ },
+ {
+  "clave": "proxima_fecha",
+  "nombre": "Oportunidades sin próxima fecha",
+  "meta": "0 sin fecha al cerrar el día.",
+  "dueno": "El closer",
+  "primero": "Preguntá si la cita existe en el calendario del closer y no está cargada: puede faltar el registro, no el seguimiento.",
+  "causas": [
+   {
+    "si": "La cita existe, pero no figura en el dashboard.",
+    "es": "Falta cargar.",
+    "haz": "Cargala ahora, 1 minuto por lead. La invitación tiene que estar aceptada."
+   },
+   {
+    "si": "La llamada terminó en «te aviso» o «mandame información».",
+    "es": "Se cortó sin cerrar la cita.",
+    "haz": "Reservá los últimos 3 minutos. Ofrecé dos días, mañana o tarde y dos horas. No cortes sin la invitación aceptada."
+   },
+   {
+    "si": "Falta que hable con alguien o que mueva el dinero.",
+    "es": "Hay un motivo, pero no un día.",
+    "haz": "Preguntá qué tiene que pasar y qué día lo sabe. Agendá ese día, 15 minutos, con quien decide si hace falta."
+   },
+   {
+    "si": "Tenía fecha y ya pasó.",
+    "es": "Nadie retomó.",
+    "haz": "Llamalo hoy y recordale lo que faltaba. Si dice que sí, pedí el pago; si no, una sola fecha más."
+   },
+   {
+    "si": "No contesta hace semanas.",
+    "es": "No está activa.",
+    "haz": "Mandale una sola pregunta corta. Si después de varios intentos no responde, cerrala con su motivo. No la dejes abierta."
+   }
+  ],
+  "hoy": [
+   "Cada closer: abrí tu lista sin fecha y cargá las citas que ya existen (10 min).",
+   "Cada closer: llamá primero a «compra este mes», después a «segunda llamada» (5 min cada uno).",
+   "Agus: tomá las que llevan más de 48 horas sin fecha y definí con el closer el próximo paso (15 min)."
+  ],
+  "frase": "Listo, [nombre]. Nos vemos el [fecha] a las [hora]. Te acaba de llegar la invitación, ¿la aceptas ahora?",
+  "arreglada": "0 sin fecha al cierre de 5 días hábiles seguidos, con 10 oportunidades abiertas o más.",
+  "si_no": "Agus revisa la lista todos los días a las 18:30 con cada closer, 5 minutos. Lo que siga sin fecha lo llama Agus; la venta sigue siendo del closer.",
+  "fuente": "Hormozi, $100M Sales Teams (reunión desde la reunión) · Javier Ramírez Lugo, con Darren Lee · Cole Gordon, llamada del director · regla de 48 horas y umbral de salida: nuestro"
+ },
+ {
+  "clave": "sin_resultado",
+  "nombre": "Llamadas sin resultado cargado",
+  "meta": "0 sin cargar al cerrar el día.",
+  "dueno": "El closer",
+  "primero": "Mirá si la cita era real: una cancelada, repetida o de prueba también aparece sin resultado.",
+  "causas": [
+   {
+    "si": "Es una cita de prueba, repetida o cancelada.",
+    "es": "Falta limpiar.",
+    "haz": "Agus la saca a las 8:00, dentro de los resultados. Son 5 minutos."
+   },
+   {
+    "si": "La cita figura sin closer.",
+    "es": "Nadie sabe que es suya.",
+    "haz": "Agus la asigna en el momento, 1 minuto. El closer la carga ese mismo día."
+   },
+   {
+    "si": "Se acumulan y se cargan todas juntas al final.",
+    "es": "Se deja para después.",
+    "haz": "Cargá apenas cortás, 2 minutos: asistió, precio, pago, resultado, motivo y próxima fecha."
+   },
+   {
+    "si": "El closer tuvo llamadas seguidas todo el día.",
+    "es": "No quedó un espacio para cargar.",
+    "haz": "Bloqueá el final del día para cargar y escribir notas. Hormozi le da unos 60 minutos."
+   }
+  ],
+  "hoy": [
+   "Cada closer: cargá lo que falta, de la más nueva a la más vieja (2 min cada una).",
+   "Agus: sacá las citas falsas y asigná las que no tienen closer (10 min).",
+   "Agus: a las 18:30 mirá la lista y avisale a quien tenga pendientes (5 min)."
+  ],
+  "frase": null,
+  "arreglada": "0 sin cargar a las 19:00 durante 5 días hábiles seguidos, con 15 citas o más.",
+  "si_no": "Agus se sienta 10 minutos con el closer y carga una con él para ver qué lo traba. Si es la pantalla, se arregla la pantalla; si es el hábito, va como compromiso del 1 a 1.",
+  "fuente": "Hormozi, $100M Sales Teams (fin del día del closer) · Cole Gordon, norma y habilidad por separado · seis datos y umbral de salida: nuestro"
+ },
+ {
+  "clave": "agendas",
+  "nombre": "Agendas calificadas DFY",
+  "meta": "109 al mes, unas 25 por semana.",
+  "dueno": "Agus, con Emi",
+  "primero": "Comprobá que estés mirando solo DFY calificadas y que la página, el formulario y el calendario funcionen desde un teléfono.",
+  "causas": [
+   {
+    "si": "La página, el formulario o el calendario fallan, o no hay horarios.",
+    "es": "Se rompió el camino.",
+    "haz": "Agus hace el recorrido completo desde el teléfono, 10 minutos, y borra la prueba. Se arregla hoy."
+   },
+   {
+    "si": "Entran menos leads que la semana pasada.",
+    "es": "Hay menos inversión o los anuncios se gastaron.",
+    "haz": "Emi y el trafficker traen inversión y costo por agenda de 7 días, 15 minutos. Agus decide qué se renueva."
+   },
+   {
+    "si": "Entran los mismos leads y agendan menos.",
+    "es": "Se traban antes de elegir horario.",
+    "haz": "Buscá qué cambió en la página o en el formulario en los últimos 7 días. Probá una sola corrección por vez."
+   },
+   {
+    "si": "Entran agendas, pero se cancelan por no calificar.",
+    "es": "El anuncio trae a otra persona.",
+    "haz": "Pasá a «Calidad de los leads»."
+   },
+   {
+    "si": "Los anuncios están bien y aun así falta para la meta.",
+    "es": "No se trabaja lo que ya tenemos.",
+    "haz": "Bloque de 2 horas por closer: referidos de clientes y leads que no agendaron. Nada en frío."
+   }
+  ],
+  "hoy": [
+   "Agus: probá la página y el calendario desde el teléfono (10 min).",
+   "Emi: pasá inversión, leads y costo por agenda de los últimos 7 días contra los 7 anteriores (15 min).",
+   "Laura: escribiles a los leads de los últimos 7 días que no agendaron (30 min).",
+   "Agus: calculá cuántas agendas por día faltan para llegar a la meta (5 min)."
+  ],
+  "frase": "¿Sigues buscando que más gente conozca [negocio]?",
+  "arreglada": "25 agendas DFY calificadas o más por semana, 2 semanas seguidas.",
+  "si_no": "Lo que faltó se suma a la meta de la semana siguiente. Agus y Emi eligen un solo cambio de anuncios, con lo que ya funcionó como base.",
+  "fuente": "Hormozi, $100M Leads y $100M Sales Teams · playbook final · ritmo semanal y umbral de salida: nuestro"
+ },
+ {
+  "clave": "calidad",
+  "nombre": "Calidad de los leads",
+  "meta": "Que 9 de cada 10 lleguen al closer con dinero para empezar y con quien decide.",
+  "dueno": "Agus, con Laura y Emi",
+  "primero": "Mirá la respuesta del formulario y si está cargado quién decide. «No tengo el dinero» dicho después del precio puede ser una duda, no la verdad.",
+  "causas": [
+   {
+    "si": "Falta cargar quién decide o la nota del triaje.",
+    "es": "No hay dato para saber dónde falló.",
+    "haz": "Laura lo carga al terminar cada triaje, 2 minutos."
+   },
+   {
+    "si": "El formulario ya decía que gana menos de 10.000 dólares al mes.",
+    "es": "Pasó alguien que no entra.",
+    "haz": "Agus revisa por qué no se frenó, 15 minutos. Laura no lo pasa al closer y se lo dice con respeto."
+   },
+   {
+    "si": "El triaje se hizo y nadie preguntó quién decide.",
+    "es": "Se saltó una pregunta.",
+    "haz": "Laura la hace siempre, al final del triaje. Practicala 5 veces, 5 minutos."
+   },
+   {
+    "si": "Decide con otra persona y esa persona no vino.",
+    "es": "Se agendó sin los dos.",
+    "haz": "Megatriaje de 15 minutos y cita con los dos, hoy o mañana. Si no pueden, no se agenda todavía."
+   },
+   {
+    "si": "Se repite en los leads de un mismo anuncio.",
+    "es": "El mensaje atrae a otro público.",
+    "haz": "Llevalo a la reunión del lunes con Emi, con la frase de cada lead. Con menos de 30 casos es una pista."
+   }
+  ],
+  "hoy": [
+   "Laura: revisá las citas de hoy y mañana y completá quién decide (3 min cada una).",
+   "Laura y un closer: miren juntos los últimos 3 que llegaron sin dinero o sin quien decide (15 min).",
+   "Agus: mirá de qué anuncio vino cada uno (10 min).",
+   "Agus: pasale a Emi el ejemplo más claro, con la frase del lead (5 min)."
+  ],
+  "frase": "Cuando inviertes en tu negocio, ¿quién más decide contigo?",
+  "arreglada": "9 de cada 10 en 14 días, con 20 asistencias DFY o más y todas con quién decide cargado.",
+  "si_no": "Agus, Emi y Laura escriben en 30 minutos qué es un lead calificado y qué pasa con el que no. Se cambia una sola cosa: el anuncio, el formulario o el triaje.",
+  "fuente": "Bertuzzi, The Sales Development Playbook · Hormozi, $100M Sales Teams · playbook final · piso de 10.000, meta y umbral de salida: nuestro"
+ },
+ {
+  "clave": "cobrado",
+  "nombre": "Cobrado contra vendido",
+  "meta": "Pago único: todo cobrado. En cuotas: cobrado todo lo que ya venció.",
+  "dueno": "El closer hasta el primer pago; Agus en las cuotas",
+  "primero": "Confirmá el pago en Whop o en el banco y mirá el plan: una venta en 3 cuotas no está atrasada si la próxima todavía no venció.",
+  "causas": [
+   {
+    "si": "El pago entró y no figura.",
+    "es": "Falta cargar.",
+    "haz": "El closer carga el monto que entró, 1 minuto. No el monto prometido."
+   },
+   {
+    "si": "Dijo que sí y no pagó en la llamada.",
+    "es": "Todavía no es una venta.",
+    "haz": "Llamalo hoy. Mandá el link mientras hablan y quedate hasta ver el pago confirmado."
+   },
+   {
+    "si": "El banco frenó el pago.",
+    "es": "Es un bloqueo, no una duda.",
+    "haz": "Pedile que llame al banco y esperalo en línea. Si no se resuelve, dejá día y hora para hoy o mañana."
+   },
+   {
+    "si": "Una cuota venció y no entró.",
+    "es": "Nadie la siguió.",
+    "haz": "Escribile el mismo día y acordá una fecha exacta. Agus revisa los vencimientos todos los lunes, 10 minutos."
+   },
+   {
+    "si": "Casi todas las ventas nuevas salen en cuotas.",
+    "es": "Se ofrecen antes de pedir el pago único.",
+    "haz": "Primero el pago único y silencio. Las cuotas, máximo 3 y sin interés, solo si no puede completo."
+   }
+  ],
+  "hoy": [
+   "Agus: compará cada venta del mes con lo que entró en Whop o en el banco (20 min).",
+   "Cada closer: llamá a los que dijeron que sí y no pagaron (10 min cada uno).",
+   "Agus: anotá la fecha de cada cuota que vence en los próximos 30 días (10 min)."
+  ],
+  "frase": "Te mando el contrato y el link de pago por WhatsApp. Ábrelos mientras estamos en la llamada.",
+  "arreglada": "30 días sin cuotas vencidas y con todo lo que debía entrar cobrado, con 5 ventas o más.",
+  "si_no": "Agus llama a cada cliente atrasado y acuerda una fecha por escrito. Durante 2 semanas revisa en cada venta nueva en qué momento se ofrecieron las cuotas.",
+  "fuente": "Hormozi, $100M Money Models · guion, cuotas y umbral de salida: nuestro"
+ }
+]

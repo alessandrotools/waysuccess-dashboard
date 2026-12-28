@@ -315,3 +315,23 @@ table.t2 tr.fila-total td { font-weight: 700; border-top: 2px solid var(--acc-2)
 .kpis6.cg-k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .cg-tres { grid-template-columns: 1fr; } .kpis6.cg-k4 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .cf { grid-template-columns: 1fr; } .cf-momentos > div { flex-wrap: wrap; } }
+
+/* 28-12: protocolos para levantar cada métrica */
+.cd-roto li > div { min-width: 0; }
+.cd-roto li { padding-right: 150px; position: relative; min-height: 34px; }
+.cd-roto li > button { position: absolute; right: 0; top: 0; }
+.cd-sindato { margin: 10px 0 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.cd-sindato > button { flex: none; }
+.drawer.cp { width: min(560px, 100vw); display: grid; gap: 14px; align-content: start; font-size: 14px; line-height: 1.45; }
+.cp header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.cp h2 { margin: 0; font-size: 18px; }
+.cp h3 { margin: 0 0 4px; font-size: 14px; color: var(--acc-5, var(--text)); }
+.cp p { margin: 0; }
+.cp header p { margin-top: 2px; font-size: 13px; }
+.cp ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.cp-hoy { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.cp-causas li { background: none; }
+.cp-causas li > * { display: block; }
+.cp blockquote { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 15px; }
+.cp-fuente { font-size: 12px; }
+@media (max-width: 620px) { .cd-roto li { padding-right: 0; } .cd-roto li > button { position: static; margin-top: 6px; } }
