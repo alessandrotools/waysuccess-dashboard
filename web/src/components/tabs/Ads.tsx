@@ -133,10 +133,10 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
     [cierres],
   );
 
-  // 23-12: split nuevas vs reagendas en Agendas. 28-12: en Calificadas, una reagenda suma solo desde los 14 días
+  // 28-12: en Agendas y en Calificadas, una reagenda suma solo desde los 14 días (lo filtra la base)
   const agReag = total.agendas_reag ?? 0;
   const calReag = (total.calificadas_reag ?? 0) + (total.calificadas_jessik_reag ?? 0);
-  const split = (tot: number, reag: number) => (reag > 0 ? ` · ${num(tot - reag)} nuevas · ${num(reag)} reag` : "");
+  const split = (tot: number, reag: number) => (reag > 0 ? ` · ${num(tot - reag)} nuevas · ${num(reag)} volvieron tras 2 semanas` : "");
 
   const kpis: [string, string, string?][] = [
     ["Inversión", money(total.spend)],
@@ -173,7 +173,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
       {verAgendas && <AgendasCalificadas from={from} to={to} reloadKey={reloadKey} />}
 
       {/* 21-12-2026: agendas brutas (todas las pagas, calificadas y no) con motivo y estado. Cerrada por defecto. */}
-      <button className="link desplegable" onClick={() => setVerBrutas(!verBrutas)}>{verBrutas ? "▾" : "▸"} Agendas brutas (todas, con motivo)</button>
+      <button className="link desplegable" onClick={() => setVerBrutas(!verBrutas)}>{verBrutas ? "▾" : "▸"} Agendas brutas (con motivo)</button>
       {verBrutas && <AgendasBrutas from={from} to={to} reloadKey={reloadKey} />}
 
       <section className="card table-card">

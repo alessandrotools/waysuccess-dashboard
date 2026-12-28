@@ -1,5 +1,6 @@
 // 21-12-2026 (dueño): tabla de agendas BRUTAS, debajo de "Agendas calificadas" en Ads, desplegable (cerrada por defecto).
-// Trae TODAS las agendas pagas del período (calificadas y NO) con el MOTIVO por el que no calificó y el ESTADO de la cita,
+// 28-12 (Agustín): una reagenda suma solo si la hizo el cliente y pasaron 14 días o más; las demás no vienen en la lista.
+// Trae las agendas pagas del período (calificadas y NO) con el MOTIVO por el que no calificó y el ESTADO de la cita,
 // con nombre/email/teléfono para poder contactar a alguien que se canceló automático (nicho/ingreso bajo).
 // RPC public.agendas_brutas(p_from, p_to). Mismo rango y reloadKey que el dashboard. Orgánico excluido (tiene su propia tabla).
 import { useEffect, useMemo, useState } from "react";
@@ -12,7 +13,7 @@ interface Row {
   estado: string | null;
   tipo: "DFY" | "JessiK" | "No calificada";
   motivo: string | null;
-  /** 23-12: cita nueva de un contacto que ya tenía una cita previa. Cuenta igual, se marca. */
+  /** El contacto ya tenía una cita previa. */
   reagenda?: boolean;
   nombre: string | null;
   email: string | null;
@@ -79,8 +80,7 @@ export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: strin
   }, [rows, q, soloNoCalif]);
 
   const calificadas = rows.filter((r) => r.motivo === "Calificada").length;
-  const cercanas = rows.filter((r) => r.motivo?.startsWith("Reagenda")).length; // 28-12: calificado que reagendó antes de 14 días
-  const noCalif = rows.length - calificadas - cercanas;
+  const noCalif = rows.length - calificadas;
 
   return (
     <section className="card table-card agendas-card" aria-busy={loading}>
@@ -88,7 +88,7 @@ export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: strin
         <div className="agendas-title">
           <span className="chart-title">Agendas brutas</span>
           <span className="count-pill">{rows.length}</span>
-          <span className="muted small">{calificadas} calificadas · {noCalif} no calificadas · {cercanas} reagendas de menos de 2 semanas (no suman)</span>
+          <span className="muted small">{calificadas} calificadas · {noCalif} no calificadas · las reagendas suman solo tras 2 semanas</span>
         </div>
         <div className="agendas-ctrl">
           <label className="check">
