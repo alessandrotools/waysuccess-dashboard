@@ -5,6 +5,7 @@ import { rpcReintento } from "../../lib/supabase";
 import { addDays, iso } from "../../lib/format";
 import { ChipProd, Kpi, Panel, Seg, Tabla, dec, ghlContacto, money, num, pct } from "../ui";
 import { Candidatos, FormAgenda, FormLlamada, META, Mes, MiCorreccion, PorOrigen, Revisar, UnoAUno, useGestion } from "./Gestion";
+import { ClosersDatos, Seguimientos } from "./ClosersDatos";
 import { FichaProtocolo, Protocolos, medir } from "./Protocolos";
 
 export interface Tramo { tramo: "dia" | "sem" | "serie" | "sem_ant" | "mes"; clave: string; citas: number; asistio: number; no_vino: number; sin_resultado: number; por_venir: number; oferta: number; oferta_sin_dato: number; cierres: number; sin_fecha: number; pidio_pago: number; pago_sin_dato: number }
@@ -42,8 +43,8 @@ const Frac = ({ a, b, meta }: { a: number; b: number; meta?: number }) => {
   return <span className={meta != null && v != null ? (v >= meta ? "cd-ok" : "cd-mal") : ""}>{b ? <>{pct(v)} <span className="muted">{a}/{b}</span></> : "—"}</span>;
 };
 
-type Vista = "dia" | "protocolos" | "revisar" | "uno" | "mes" | "origen" | "candidatos";
-const VISTAS: [Vista, string][] = [["dia", "El día"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["mes", "El mes"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
+type Vista = "dia" | "closers" | "seguimientos" | "protocolos" | "revisar" | "uno" | "mes" | "origen" | "candidatos";
+const VISTAS: [Vista, string][] = [["dia", "El día"], ["closers", "Closers y datos"], ["seguimientos", "Seguimientos"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["mes", "El mes"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
 
 export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
   const [vista, setVista] = useState<Vista>(() => { const v = new URLSearchParams(location.search).get("vista"); return VISTAS.find(([k]) => k === v)?.[0] ?? "dia"; });
@@ -110,7 +111,7 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
       {err && <p className="error">Error: {err}</p>}
       {manager && <Seg label="Vista" className="seg-grande" value={vista} onChange={setVista} options={VISTAS} />}
       {!d ? (!cargando && !err && <div className="vacio">Sin acceso a esta sección.</div>)
-        : manager && vista !== "dia" ? (vista === "protocolos" ? <Protocolos metricas={metricas} abrir={setProt} /> : vista === "origen" ? <PorOrigen dia={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
+        : manager && vista !== "dia" ? (vista === "closers" ? <ClosersDatos reloadKey={reloadKey} abrirDia={(x) => { setDia(x); setVista("dia"); }} /> : vista === "seguimientos" ? <Seguimientos reloadKey={reloadKey} /> : vista === "protocolos" ? <Protocolos metricas={metricas} abrir={setProt} /> : vista === "origen" ? <PorOrigen dia={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
           : vista === "revisar" ? <Revisar g={g} recargar={recargar} /> : vista === "uno" ? <UnoAUno d={d} g={g} dia={dia} recargar={recargar} /> : vista === "mes" ? <Mes d={d} g={g} dia={dia} /> : <Candidatos g={g} recargar={recargar} />)
         : <>
         {!manager && g && <MiCorreccion g={g} />}

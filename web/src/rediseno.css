@@ -335,3 +335,11 @@ table.t2 tr.fila-total td { font-weight: 700; border-top: 2px solid var(--acc-2)
 .cp blockquote { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 15px; }
 .cp-fuente { font-size: 12px; }
 @media (max-width: 620px) { .cd-roto li { padding-right: 0; } .cd-roto li > button { position: static; margin-top: 6px; } }
+
+/* 28-12: Comercial · Closers y datos + Seguimientos */
+.cd-filtros { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; flex: none; }
+.cd-filtro { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.cd-filtro select, .cd-filtros input { font: inherit; font-size: 12px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; max-width: 190px; }
+.cd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cd table.t2 tr.sel td { background: var(--acc-suave); }
+@media (max-width: 620px) { .cd-filtro { flex: 1 1 45%; justify-content: space-between; } .cd-filtro select { min-width: 0; flex: 1; font-size: 16px; } }
