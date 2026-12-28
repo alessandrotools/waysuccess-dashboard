@@ -76,7 +76,7 @@ function rangeFor(p: Preset): [string, string] {
 // 16-11 (dueño): fuera Tendencias, Ciclo, Clientes, Números, Gráficos y Hoy (Hoy ya es un filtro de período)
 type Tab = "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
 const TABS: [Tab, string][] = [
-  ["resumen", "Resumen"], ["diario", "Control diario"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Ads"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
+  ["resumen", "Resumen"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Ads"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
 ];
 const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Control diario tiene su propio selector de día
 
@@ -144,11 +144,11 @@ export function Dashboard({ email }: { email: string }) {
   // hasta que Rod lo monte en su project tracker.
   const PORROL: Record<string, Tab[]> = {
     owner: vistaTotal ? ["resumen", "diario", "equipo", "ads", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
-    closer: ["equipo", "seguimientos", "cobranza"],
-    finanzas: ["equipo", "seguimientos", "metas", "cobranza"],
+    closer: ["diario", "equipo", "seguimientos", "cobranza"],
+    finanzas: ["diario", "equipo", "seguimientos", "metas", "cobranza"],
   };
   const permitidas = PORROL[rol ?? ""] ?? [];
-  const tabs = TABS.filter(([k]) => permitidas.includes(k)).map(([k, l]) => [k, rol === "closer" && k === "equipo" ? "Mis números" : l] as [Tab, string]);
+  const tabs = TABS.filter(([k]) => permitidas.includes(k)).map(([k, l]) => [k, rol === "closer" && k === "equipo" ? "Mis números" : k === "diario" && rol === "closer" ? "Mis llamadas" : k === "diario" && rol === "finanzas" ? "Mis agendas" : l] as [Tab, string]);
   useEffect(() => { if (rol && vistaLista && !permitidas.includes(tab) && permitidas.length) setTab(permitidas[0]); }, [rol, vistaTotal, vistaLista]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (preset !== "custom") setRange(rangeFor(preset)); }, [preset]);
@@ -162,6 +162,7 @@ export function Dashboard({ email }: { email: string }) {
     if (f.closer !== "Todos") q.set("closer", f.closer);
     if (f.tier !== "Todos") q.set("tier", f.tier);
     if (f.fuente !== "Todas") q.set("fuente", f.fuente);
+    if (tab === "diario") for (const k of ["vista", "dia", "persona"]) { const v = new URLSearchParams(location.search).get(k); if (v) q.set(k, v); } // Comercial maneja su vista y su día
     history.replaceState(null, "", `${location.pathname}?${q}`);
   }, [tab, preset, from, to, f]);
 
@@ -291,7 +292,7 @@ export function Dashboard({ email }: { email: string }) {
         {err && <p className="error">Error: {err}</p>}
         {d && !permitidas.includes(tab) ? <div className="vacio">Sin acceso a esta sección.</div>
           : tab === "centro" ? <CentroComercial isOwner={esOwner} reloadKey={reloadKey} />
-          : tab === "diario" && esOwner ? <ControlDiario reloadKey={reloadKey} />
+          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} />
           : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />
           : !props ? <div className="vacio">Cargando datos…</div>

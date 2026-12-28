@@ -1,27 +1,29 @@
 // 28-12-2026 (Agustín): control comercial DIARIO, llamada por llamada y por closer. Un día a la vez, con los últimos 7 días al lado.
 // Fuente: RPC control_diario(p_dia), calculada en vivo. Las alarmas usan 7 días: con pocas llamadas, un solo día engaña.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { rpcReintento } from "../../lib/supabase";
 import { addDays, iso } from "../../lib/format";
 import { ChipProd, Kpi, Panel, Seg, Tabla, dec, ghlContacto, money, num, pct } from "../ui";
+import { Candidatos, FormAgenda, FormLlamada, META, Mes, MiCorreccion, PorOrigen, Revisar, UnoAUno, useGestion } from "./Gestion";
 
-interface Tramo { tramo: "dia" | "sem" | "serie"; clave: string; citas: number; asistio: number; no_vino: number; sin_resultado: number; por_venir: number; oferta: number; oferta_sin_dato: number; cierres: number; sin_fecha: number }
-interface Llamada {
+export interface Tramo { tramo: "dia" | "sem" | "serie" | "sem_ant" | "mes"; clave: string; citas: number; asistio: number; no_vino: number; sin_resultado: number; por_venir: number; oferta: number; oferta_sin_dato: number; cierres: number; sin_fecha: number; pidio_pago: number; pago_sin_dato: number }
+export interface Llamada {
   id: string; contact_id: string; nombre: string; inicio: string; closer: string; producto: string; ingresos: string | null;
   resultado: "asistio" | "no_vino" | "sin_resultado" | "por_venir" | "en_curso" | "reprogramada"; oferta: boolean | null; cerro: boolean;
   objecion: string | null; etapa: string | null; proxima: string | null; seguimiento: string | null; sin_fecha: boolean;
+  minuto_precio: number | null; pidio_pago: boolean | null; frase: string | null; cobrado: number | null; grabacion: string | null; cargada: string | null;
+  vino_cargado: "asistio" | "no_vino" | "reprogramada" | null; oferta_cargada: boolean | null; objecion_cargada: string | null; proxima_cargada: string | null;
 }
 interface Pendiente { id: string; contact_id: string; nombre: string; inicio: string; closer: string; producto: string; ingresos: string | null; etapa: string | null; falta: string }
-interface Agenda { id: string; contact_id: string; nombre: string; creada: string; llamada: string; closer: string; producto: string; ingresos: string | null; cancelada: boolean; minutos: number | null; setter: string | null; confirmada: string | null }
-interface Datos {
+export interface Agenda { id: string; contact_id: string; nombre: string; creada: string; llamada: string; closer: string; producto: string; ingresos: string | null; cancelada: boolean; minutos: number | null; setter: string | null; confirmada: string | null; confirmo: boolean | null; decide: string | null; nota: string | null }
+export interface Datos {
   dia: string; ahora: string; sync_ghl: string | null; sync_hoja: string | null; tramos: Tramo[]; llamadas: Llamada[]; pendientes: Pendiente[]; agendas: Agenda[];
   canceladas: number; ventas: { n: number; vendido: number; cobrado: number };
+  rol: "manager" | "closer" | "setter"; yo?: string; ventas_mes: { closer: string; n: number; vendido: number; cobrado: number }[]; agendas_mes: number;
 }
 
-// Umbrales del plan de enero
-const META = { asistencia: 0.6, oferta: 0.8, minutos: 10 };
 const TZ = "America/Santiago";
-const VACIO: Omit<Tramo, "tramo" | "clave"> = { citas: 0, asistio: 0, no_vino: 0, sin_resultado: 0, por_venir: 0, oferta: 0, oferta_sin_dato: 0, cierres: 0, sin_fecha: 0 };
+const VACIO: Omit<Tramo, "tramo" | "clave"> = { citas: 0, asistio: 0, no_vino: 0, sin_resultado: 0, por_venir: 0, oferta: 0, oferta_sin_dato: 0, cierres: 0, sin_fecha: 0, pidio_pago: 0, pago_sin_dato: 0 };
 const RES: Record<Llamada["resultado"], [string, string]> = {
   asistio: ["Asistió", "cd-ok"], no_vino: ["No vino", "cd-mal"], sin_resultado: ["Sin cargar", "cd-falta"],
   por_venir: ["Por venir", ""], en_curso: ["En curso", ""], reprogramada: ["Reprogramada", ""],
@@ -39,7 +41,15 @@ const Frac = ({ a, b, meta }: { a: number; b: number; meta?: number }) => {
   return <span className={meta != null && v != null ? (v >= meta ? "cd-ok" : "cd-mal") : ""}>{b ? <>{pct(v)} <span className="muted">{a}/{b}</span></> : "—"}</span>;
 };
 
-export function ControlDiario({ reloadKey }: { reloadKey: number }) {
+type Vista = "dia" | "revisar" | "uno" | "mes" | "origen" | "candidatos";
+const VISTAS: [Vista, string][] = [["dia", "El día"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["mes", "El mes"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
+
+export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
+  const [vista, setVista] = useState<Vista>(() => { const v = new URLSearchParams(location.search).get("vista"); return VISTAS.find(([k]) => k === v)?.[0] ?? "dia"; });
+  const [n, setN] = useState(0);
+  const [carga, setCarga] = useState<Llamada | null>(null);
+  const [agenda, setAgenda] = useState<Agenda | null>(null);
+  const reloadKey = rk + n * 1000;
   const [dia, setDia] = useState(() => new URLSearchParams(location.search).get("dia") || hoyChile());
   const [d, setD] = useState<Datos | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -56,6 +66,16 @@ export function ControlDiario({ reloadKey }: { reloadKey: number }) {
     });
     return () => { vivo = false; };
   }, [dia, reloadKey]);
+  useEffect(() => { // el enlace guarda la vista y el día para poder abrirlos desde el calendario
+    const q = new URLSearchParams(location.search);
+    q.set("vista", vista);
+    if (dia === hoyChile()) q.delete("dia"); else q.set("dia", dia);
+    if (vista !== "uno") q.delete("persona");
+    history.replaceState(null, "", `${location.pathname}?${q}`);
+  }, [vista, dia]);
+  const { g, recargar: rg } = useGestion(dia, reloadKey);
+  const recargar = useCallback(() => { setN((x) => x + 1); rg(); }, [rg]);
+  const manager = d?.rol === "manager", setter = d?.rol === "setter";
 
   const de = (t: Tramo["tramo"], c: string) => d?.tramos.find((x) => x.tramo === t && x.clave === c) ?? { tramo: t, clave: c, ...VACIO };
   const hoy = de("dia", "Total"), sem = de("sem", "Total");
@@ -73,7 +93,7 @@ export function ControlDiario({ reloadKey }: { reloadKey: number }) {
     if (!d) return [];
     const L: { t: string; q: string }[] = [];
     const porCloser = (xs: Pendiente[]) => Object.entries(xs.reduce<Record<string, number>>((m, x) => ({ ...m, [x.closer]: (m[x.closer] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(", ");
-    if (hojaVieja) L.push({ t: `La planilla de closers no llega desde el ${diaHora(d.sync_hoja)}`, q: "Lo que cargaron ahí después de esa hora no se ve acá. Hay que reconectarla." });
+    if (hojaVieja && dia < "2027-01-05") L.push({ t: `La planilla vieja quedó cortada el ${diaHora(d.sync_hoja)}`, q: "Lo que se cargó ahí después no se ve. Desde ahora cada llamada se carga acá, tocándola en «Llamada por llamada»." });
     if (sinCargar.length) L.push({ t: `${sinCargar.length} ${sinCargar.length === 1 ? "llamada" : "llamadas"} de los últimos 14 días sin resultado`, q: `Falta cargar: ${porCloser(sinCargar)}. Hasta que estén, la asistencia es aproximada.` });
     const sr = r(sem.asistio, conResultado(sem));
     if (sr != null && sr < META.asistencia) L.push({ t: `Asistencia en ${pct(sr)} en 7 días, meta ${pct(META.asistencia)}`, q: `Vinieron ${sem.asistio} de ${conResultado(sem)} con resultado cargado. Revisar contacto y confirmación.` });
@@ -97,22 +117,27 @@ export function ControlDiario({ reloadKey }: { reloadKey: number }) {
         <span className="muted">{cargando ? "Cargando…" : `Hora de Chile · DFY y JessiK · GHL al ${diaHora(d?.sync_ghl ?? null)}`}</span>
       </div>
       {err && <p className="error">Error: {err}</p>}
-      {!d ? (!cargando && !err && <div className="vacio">Sin acceso a esta sección.</div>) : <>
-        <div className="kpis6">
+      {manager && <Seg label="Vista" className="seg-grande" value={vista} onChange={setVista} options={VISTAS} />}
+      {!d ? (!cargando && !err && <div className="vacio">Sin acceso a esta sección.</div>)
+        : manager && vista !== "dia" ? (vista === "origen" ? <PorOrigen dia={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
+          : vista === "revisar" ? <Revisar g={g} recargar={recargar} /> : vista === "uno" ? <UnoAUno d={d} g={g} dia={dia} recargar={recargar} /> : vista === "mes" ? <Mes d={d} g={g} dia={dia} /> : <Candidatos g={g} recargar={recargar} />)
+        : <>
+        {!manager && g && <MiCorreccion g={g} />}
+        {!setter && <div className="kpis6">
           <Kpi label="Llamadas del día" value={num(hoy.citas + hoy.por_venir)} sub={`${hoy.por_venir} por venir · ${d.canceladas} canceladas`} />
           <Kpi label="Asistencia" value={pct(r(hoy.asistio, conResultado(hoy)))} sub={`${hoy.asistio} de ${conResultado(hoy)} · 7 días ${pct(r(sem.asistio, conResultado(sem)))}`} />
           <Kpi label="Oferta" value={pct(r(hoy.oferta, hoy.asistio - hoy.oferta_sin_dato))} sub={`${hoy.oferta} de ${hoy.asistio} · 7 días ${pct(r(sem.oferta, sem.asistio - sem.oferta_sin_dato))}`} />
           <Kpi label="Ventas del día" value={num(d.ventas.n)} sub={`Cobrado ${money(Number(d.ventas.cobrado))} · vendido ${money(Number(d.ventas.vendido))}`} />
           <Kpi label="Sin resultado" value={num(hoy.sin_resultado)} sub={`${sinCargar.length} en 14 días`} tone={hoy.sin_resultado ? "alerta" : ""} />
           <Kpi label="Agendas nuevas" value={num(vivas.length)} sub={medidas.length ? `${aTiempo} de ${medidas.length} contactadas en ${META.minutos} min` : "Contacto de Laura: sin registro"} />
-        </div>
+        </div>}
 
-        <Panel titulo="Qué se está rompiendo" extra={<span className="muted">Alarma sobre los últimos 7 días</span>}>
+        {manager && <Panel titulo="Qué se está rompiendo" extra={<span className="muted">Alarma sobre los últimos 7 días</span>}>
           {roto.length ? <ol className="cd-roto">{roto.map((x) => <li key={x.t}><b>{x.t}</b><span>{x.q}</span></li>)}</ol> : <p className="nota">Todo dentro de meta.</p>}
-        </Panel>
+        </Panel>}
 
-        <Panel titulo="Llamada por llamada">
-          <Tabla rows={d.llamadas} porPagina={25} vacio="Sin llamadas este día" cols={[
+        {!setter && <Panel titulo="Llamada por llamada" extra={<span className="muted">Tocá una llamada para cargarla</span>}>
+          <Tabla rows={d.llamadas} porPagina={25} onRow={setCarga} vacio="Sin llamadas este día" cols={[
             { k: "h", label: "Hora", align: "l", get: (x) => hora(x.inicio) },
             { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} /> },
             { k: "c", label: "Closer", align: "l", get: (x) => x.closer },
@@ -120,12 +145,15 @@ export function ControlDiario({ reloadKey }: { reloadKey: number }) {
             { k: "i", label: "Factura", get: (x) => (x.ingresos ?? "—").replace(/\/Mes|USD/gi, "").trim() },
             { k: "r", label: "Resultado", get: (x) => <span className={RES[x.resultado][1]}>{x.cerro ? "Compró" : RES[x.resultado][0]}</span> },
             { k: "o", label: "Oferta", get: (x) => (x.resultado !== "asistio" ? "—" : x.oferta == null ? <span className="cd-falta">Sin cargar</span> : x.oferta ? "Sí" : <span className="cd-mal">No</span>) },
+            { k: "mp", label: "Min. del precio", get: (x) => (x.resultado !== "asistio" ? "—" : x.minuto_precio ?? <span className="cd-falta">—</span>) },
+            { k: "pp", label: "Pidió el pago", get: (x) => (x.resultado !== "asistio" ? "—" : x.pidio_pago == null ? <span className="cd-falta">Sin cargar</span> : x.pidio_pago ? "Sí" : <span className="cd-mal">No</span>) },
             { k: "ob", label: "Objeción", align: "l", cls: () => "cd-obj", get: (x) => x.objecion ?? (x.resultado === "asistio" && !x.cerro ? <span className="cd-falta">Sin cargar</span> : "—") },
             { k: "px", label: "Próxima fecha", get: (x) => (x.proxima ? diaHora(x.proxima) : x.seguimiento ? `${+x.seguimiento.slice(8)}/${+x.seguimiento.slice(5, 7)}` : x.sin_fecha ? <span className="cd-mal">Sin fecha</span> : "—") },
+            { k: "gr", label: "Grabación", get: (x) => (x.grabacion ? <a href={x.grabacion} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Abrir</a> : x.resultado === "asistio" ? <span className="cd-falta">Falta</span> : "—") },
           ]} />
-        </Panel>
+        </Panel>}
 
-        <Panel titulo="Por closer" extra={<Seg label="Tramo" value={tramo} onChange={setTramo} options={[["dia", "Este día"], ["sem", "7 días"]] as const} />}>
+        {manager && <Panel titulo="Por closer" extra={<Seg label="Tramo" value={tramo} onChange={setTramo} options={[["dia", "Este día"], ["sem", "7 días"]] as const} />}>
           <Tabla rows={closers} porPagina={12} vacio="Sin llamadas" cols={[
             { k: "c", label: "Closer", align: "l", get: (x) => x.clave },
             { k: "l", label: "Llamadas", get: (x) => num(x.citas + x.por_venir) },
@@ -136,9 +164,9 @@ export function ControlDiario({ reloadKey }: { reloadKey: number }) {
             { k: "f", label: "Sin próxima fecha", get: (x) => <span className={x.sin_fecha ? "cd-mal" : ""}>{num(x.sin_fecha)}</span> },
           ]} />
           <p className="nota">Sirve para corregir llamadas. Para comparar closers entre sí, esperar a 20 asistencias de cada uno.</p>
-        </Panel>
+        </Panel>}
 
-        <div className="fila2 cd-fila">
+        {!setter && <div className="fila2 cd-fila">
           <Panel titulo="Últimos 14 días">
             <Tabla rows={serie} porPagina={14} cols={[
               { k: "d", label: "Día", align: "l", get: (x) => <button className="link" onClick={() => setDia(x.clave)}>{corto(x.clave)}</button> },
@@ -150,7 +178,7 @@ export function ControlDiario({ reloadKey }: { reloadKey: number }) {
             ]} />
           </Panel>
           <Panel titulo={`Pendientes de los closers · ${d.pendientes.length}`} extra={<span className="muted">Últimos 14 días</span>}>
-            <Tabla rows={d.pendientes} porPagina={13} buscar={(x) => `${x.nombre} ${x.closer} ${x.falta}`} vacio="Nada pendiente" cols={[
+            <Tabla rows={d.pendientes} porPagina={13} onRow={(x) => setDia(new Date(x.inicio).toLocaleDateString("en-CA", { timeZone: TZ }))} buscar={(x) => `${x.nombre} ${x.closer} ${x.falta}`} vacio="Nada pendiente" cols={[
               { k: "f", label: "Llamada", align: "l", get: (x) => diaHora(x.inicio) },
               { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} /> },
               { k: "c", label: "Closer", align: "l", get: (x) => x.closer },
@@ -158,19 +186,23 @@ export function ControlDiario({ reloadKey }: { reloadKey: number }) {
               { k: "q", label: "Falta", get: (x) => <span className={x.falta === "Resultado" ? "cd-falta" : "cd-mal"}>{x.falta}</span> },
             ]} />
           </Panel>
-        </div>
+        </div>}
 
-        <Panel titulo="Agendas nuevas del día" extra={<span className="muted">Calificadas · una reagenda suma desde las 2 semanas</span>}>
-          <Tabla rows={d.agendas} porPagina={15} vacio="Sin agendas calificadas nuevas" cols={[
+        <Panel titulo="Agendas nuevas del día" extra={<span className="muted">{vivas.filter((a) => new Date(a.llamada).toLocaleDateString("en-CA", { timeZone: TZ }) === dia).length} de {vivas.length} para el mismo día · {manager || setter ? "tocá una para cargar el contacto" : "calificadas"}</span>}>
+          <Tabla rows={d.agendas} porPagina={15} onRow={manager || setter ? setAgenda : undefined} vacio="Sin agendas calificadas nuevas" cols={[
             { k: "h", label: "Entró", align: "l", get: (x) => hora(x.creada) },
             { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} /> },
             { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} /> },
             { k: "l", label: "Llamada", get: (x) => (x.cancelada ? <span className="cd-mal">Cancelada</span> : diaHora(x.llamada)) },
             { k: "c", label: "Closer", get: (x) => x.closer },
             { k: "m", label: "Primer contacto", get: (x) => (x.minutos == null ? <span className="muted">Sin registro</span> : <span className={x.minutos <= META.minutos ? "cd-ok" : "cd-mal"}>{dec(Number(x.minutos), 0)} min</span>) },
-            { k: "k", label: "Contactada o confirmada", get: (x) => (x.confirmada ? diaHora(x.confirmada) : "No") },
+            { k: "k", label: "Contactada o confirmada", get: (x) => (x.confirmo != null ? (x.confirmo ? <span className="cd-ok">Confirmó</span> : <span className="cd-mal">No confirmó</span>) : x.confirmada ? diaHora(x.confirmada) : "No") },
+            { k: "q", label: "Quién decide", align: "l", get: (x) => x.decide ?? "—" },
+            { k: "t", label: "Nota para el closer", align: "l", cls: () => "cd-obj", get: (x) => x.nota ?? "—" },
           ]} />
         </Panel>
+        {carga && <FormLlamada x={carga} onClose={() => setCarga(null)} alGuardar={recargar} />}
+        {agenda && <FormAgenda x={agenda} onClose={() => setAgenda(null)} alGuardar={recargar} />}
       </>}
     </div>
   );
