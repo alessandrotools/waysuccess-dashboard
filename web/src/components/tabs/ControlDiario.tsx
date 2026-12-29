@@ -6,6 +6,7 @@ import { addDays, iso } from "../../lib/format";
 import { ChipProd, Kpi, Panel, Seg, Tabla, dec, ghlContacto, money, num, pct } from "../ui";
 import { Candidatos, FormAgenda, FormLlamada, META, Mes, MiCorreccion, PorOrigen, Revisar, UnoAUno, useGestion } from "./Gestion";
 import { ClosersDatos, Seguimientos } from "./ClosersDatos";
+import { Grabaciones, type DatosGrabaciones } from "./Grabaciones";
 import { FichaProtocolo, Protocolos, medir } from "./Protocolos";
 
 export interface Tramo { tramo: "dia" | "sem" | "serie" | "sem_ant" | "mes"; clave: string; citas: number; asistio: number; no_vino: number; sin_resultado: number; por_venir: number; oferta: number; oferta_sin_dato: number; cierres: number; sin_fecha: number; pidio_pago: number; pago_sin_dato: number }
@@ -43,8 +44,8 @@ const Frac = ({ a, b, meta }: { a: number; b: number; meta?: number }) => {
   return <span className={meta != null && v != null ? (v >= meta ? "cd-ok" : "cd-mal") : ""}>{b ? <>{pct(v)} <span className="muted">{a}/{b}</span></> : "—"}</span>;
 };
 
-type Vista = "dia" | "closers" | "seguimientos" | "protocolos" | "revisar" | "uno" | "mes" | "origen" | "candidatos";
-const VISTAS: [Vista, string][] = [["dia", "El día"], ["closers", "Closers y datos"], ["seguimientos", "Seguimientos"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["mes", "El mes"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
+type Vista = "dia" | "grabaciones" | "closers" | "seguimientos" | "protocolos" | "revisar" | "uno" | "mes" | "origen" | "candidatos";
+const VISTAS: [Vista, string][] = [["dia", "El día"], ["grabaciones", "Grabaciones"], ["closers", "Closers y datos"], ["seguimientos", "Seguimientos"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["mes", "El mes"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
 
 export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
   const [vista, setVista] = useState<Vista>(() => { const v = new URLSearchParams(location.search).get("vista"); return VISTAS.find(([k]) => k === v)?.[0] ?? "dia"; });
@@ -77,6 +78,12 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
     if (prot) q.set("metrica", prot); else q.delete("metrica");
     history.replaceState(null, "", `${location.pathname}?${q}`);
   }, [vista, dia, prot]);
+  const [grab, setGrab] = useState<Record<string, string>>({}); // cita → video de Fathom
+  useEffect(() => {
+    let vivo = true;
+    rpcReintento<DatosGrabaciones>("com_grabaciones", { p_from: dia, p_to: dia }).then(({ data }) => { if (vivo) setGrab(Object.fromEntries((data?.grabaciones ?? []).filter((x) => x.cita_id && x.share_url).map((x) => [x.cita_id!, x.share_url!]))); });
+    return () => { vivo = false; };
+  }, [dia, reloadKey]);
   const { g, recargar: rg } = useGestion(dia, reloadKey);
   const recargar = useCallback(() => { setN((x) => x + 1); rg(); }, [rg]);
   const manager = d?.rol === "manager", setter = d?.rol === "setter";
@@ -111,7 +118,7 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
       {err && <p className="error">Error: {err}</p>}
       {manager && <Seg label="Vista" className="seg-grande" value={vista} onChange={setVista} options={VISTAS} />}
       {!d ? (!cargando && !err && <div className="vacio">Sin acceso a esta sección.</div>)
-        : manager && vista !== "dia" ? (vista === "closers" ? <ClosersDatos reloadKey={reloadKey} abrirDia={(x) => { setDia(x); setVista("dia"); }} /> : vista === "seguimientos" ? <Seguimientos reloadKey={reloadKey} /> : vista === "protocolos" ? <Protocolos metricas={metricas} abrir={setProt} /> : vista === "origen" ? <PorOrigen dia={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
+        : manager && vista !== "dia" ? (vista === "grabaciones" ? <Grabaciones dia={dia} reloadKey={reloadKey} /> : vista === "closers" ? <ClosersDatos reloadKey={reloadKey} abrirDia={(x) => { setDia(x); setVista("dia"); }} /> : vista === "seguimientos" ? <Seguimientos reloadKey={reloadKey} /> : vista === "protocolos" ? <Protocolos metricas={metricas} abrir={setProt} /> : vista === "origen" ? <PorOrigen dia={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
           : vista === "revisar" ? <Revisar g={g} recargar={recargar} /> : vista === "uno" ? <UnoAUno d={d} g={g} dia={dia} recargar={recargar} /> : vista === "mes" ? <Mes d={d} g={g} dia={dia} /> : <Candidatos g={g} recargar={recargar} />)
         : <>
         {!manager && g && <MiCorreccion g={g} />}
@@ -143,7 +150,7 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
             { k: "pp", label: "Pidió el pago", get: (x) => (x.resultado !== "asistio" ? "—" : x.pidio_pago == null ? <span className="cd-falta">Sin cargar</span> : x.pidio_pago ? "Sí" : <span className="cd-mal">No</span>) },
             { k: "ob", label: "Objeción", align: "l", cls: () => "cd-obj", get: (x) => x.objecion ?? (x.resultado === "asistio" && !x.cerro ? <span className="cd-falta">Sin cargar</span> : "—") },
             { k: "px", label: "Próxima fecha", get: (x) => (x.proxima ? diaHora(x.proxima) : x.seguimiento ? `${+x.seguimiento.slice(8)}/${+x.seguimiento.slice(5, 7)}` : x.sin_fecha ? <span className="cd-mal">Sin fecha</span> : "—") },
-            { k: "gr", label: "Grabación", get: (x) => (x.grabacion ? <a href={x.grabacion} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Abrir</a> : x.resultado === "asistio" ? <span className="cd-falta">Falta</span> : "—") },
+            { k: "gr", label: "Grabación", get: (x) => (x.grabacion || grab[x.id] ? <a href={x.grabacion || grab[x.id]} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Abrir</a> : x.resultado === "asistio" ? <span className="cd-falta">Falta</span> : "—") },
           ]} />
         </Panel>}
 

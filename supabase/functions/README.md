@@ -13,8 +13,9 @@ El código que corre está desplegado en Supabase (proyecto `iqiyhlcqnxwtdhmmrls
 | `ghl-explore` | Exploración de la estructura de GHL | Manual |
 | `control-crm` | Bot de Telegram: aviso de cierre de día (`control_cierre_aviso()`) y detalle por persona al escribirle un nombre (`control_cierre_persona()`). Acciones: `enviar`, `ver`, `webhook`, `responder` | pg_cron 21:00 ART (`0 0 * * *` UTC) + webhook de Telegram (miembros por invitación: `/invitar`, `/equipo`, `/quitar`) |
 | `ig-comentarios` | Lee los comentarios (y respuestas) de posts, carruseles y reels de los últimos 21 días → `org_comentarios`; después `org_recuperar_atribucion()` (capa `org_atribucion_recuperada`: crédito por comentario para contactos que entraron por link genérico de ManyChat antes del 27-11). Solo lectura de Meta, con reintentos y freno al 85 % de uso. Body opcional `{"dias":90,"max_llamadas":1200}` para rellenar | pg_cron `41 * * * *` |
+| `fathom-llamadas` | Recibe cada llamada grabada con Fathom (video + transcripción), ubica al lead y su cita y la guarda en `fathom_calls`. También conecta la cuenta de cada closer desde su enlace personal. No escribe en GHL, no usa IA | Webhook de Fathom (firma por closer en `fathom_webhooks`) + página `/#fathom=…` |
 | `check-attribution` | Desactivada (410) | — |
 
-Autenticación: todas excepto `sheet-ingest` exigen el header `x-sync-key`, que vive en Vault (`sync_key`) y solo se usa desde `private.call_fn()`. `sheet-ingest` exige `x-sheet-key` (Vault `sheet_key`).
+Autenticación: todas excepto `sheet-ingest` y `fathom-llamadas` (firma de Fathom o enlace personal) exigen el header `x-sync-key`, que vive en Vault (`sync_key`) y solo se usa desde `private.call_fn()`. `sheet-ingest` exige `x-sheet-key` (Vault `sheet_key`).
 
 Secretos de las funciones (Supabase → Edge Functions → Secrets): `META_SYSTEM_TOKEN`, `GHL_PIT_TOKEN`, `GHL_LOCATION_ID`, `TELEGRAM_BOT_TOKEN`.

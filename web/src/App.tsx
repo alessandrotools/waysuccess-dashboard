@@ -14,8 +14,14 @@ import { Ads } from "./components/tabs/Ads";
 import { ControlDiario } from "./components/tabs/ControlDiario";
 import { Organico } from "./components/tabs/Organico";
 import { CentroComercial } from "./components/CentroComercial";
+import { ConectarFathom } from "./components/ConectarFathom";
 
 export default function App() {
+  const token = location.hash.match(/^#fathom=([a-f0-9]{40,})$/)?.[1]; // enlace personal de cada closer: no pide entrar al dashboard
+  return token ? <ConectarFathom token={token} /> : <Panel />;
+}
+
+function Panel() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));

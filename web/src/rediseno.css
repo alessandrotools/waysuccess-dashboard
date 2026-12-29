@@ -343,3 +343,19 @@ table.t2 tr.fila-total td { font-weight: 700; border-top: 2px solid var(--acc-2)
 .cd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .cd table.t2 tr.sel td { background: var(--acc-suave); }
 @media (max-width: 620px) { .cd-filtro { flex: 1 1 45%; justify-content: space-between; } .cd-filtro select { min-width: 0; flex: 1; font-size: 16px; } }
+
+/* 29-12: grabaciones de Fathom y página para que cada closer conecte su cuenta */
+.gr-filtros { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex: none; }
+.gr-filtros select { font: inherit; font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 6px 10px; }
+.gr-texto { display: grid; gap: 8px; }
+.fc-pag { padding: 20px 16px; }
+.fc { width: 100%; max-width: 560px; padding: 28px; display: grid; gap: 14px; font-size: 15px; line-height: 1.5; }
+.fc h1 { margin: 0; font-size: 22px; }
+.fc p { margin: 0; }
+.fc ol { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+.fc a { color: var(--series-1); }
+.fc label { display: grid; gap: 6px; }
+.fc label.fc-check { display: flex; gap: 8px; align-items: flex-start; }
+.fc-check input { margin-top: 4px; flex: none; }
+.fc input[type="password"] { font: inherit; width: 100%; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.fc .nota { font-size: 12.5px; }
