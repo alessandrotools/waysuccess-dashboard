@@ -18,9 +18,12 @@ import { ControlDiario } from "./components/tabs/ControlDiario";
 import { Organico } from "./components/tabs/Organico";
 import { CentroComercial } from "./components/CentroComercial";
 import { ConectarFathom } from "./components/ConectarFathom";
+import { CrearClave } from "./components/CrearClave";
 
 export default function App() {
   const token = location.hash.match(/^#fathom=([a-f0-9]{40,})$/)?.[1]; // enlace personal de cada closer: no pide entrar al dashboard
+  const clave = location.hash.match(/^#clave=([a-f0-9]{64})$/)?.[1]; // enlace personal para crear la contraseña
+  if (clave) return <CrearClave token={clave} />;
   return token ? <ConectarFathom token={token} /> : <Panel />;
 }
 
