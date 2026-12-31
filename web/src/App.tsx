@@ -178,8 +178,7 @@ export function Dashboard({ email }: { email: string }) {
     history.replaceState(null, "", `${location.pathname}?${q}`);
   }, [tab, preset, from, to, f]);
 
-  // Actualizar (28-11, dueño: "ir al botón de Actualizar y listo"; ya no hay refrescos automáticos del dashboard):
-  // refresh_now dispara sync GHL + sync Meta; al terminar GHL la base corre el cálculo (refresh_comercial).
+  // Actualizar: GHL se carga solo cada 20 min y Meta cada 30 (31-12); el botón es para no esperar. Dispara sync GHL + sync Meta; al terminar GHL la base corre el cálculo (refresh_comercial).
   // Progreso con refresh_estado. Un segundo clic (o otra pestaña) se une al que está corriendo.
   type Paso = "…" | "✓" | "✗";
   const [prog, setProg] = useState<{ ghl: Paso; meta: Paso; calc: Paso } | null>(null);
@@ -191,11 +190,13 @@ export function Dashboard({ email }: { email: string }) {
     corriendo.current = true;
     setRefreshing(true);
     setProg({ ghl: "…", meta: "…", calc: "…" });
-    const { data: ini, error } = await supabase.rpc("refresh_now");
-    if (!error && ini) {
+    // 31-12: la función "actualizar" pide GHL y Meta al momento; refresh_now queda de respaldo (su cola podía esperar hasta 1 minuto)
+    const { data: act } = await supabase.functions.invoke<{ inicio?: string }>("actualizar").catch(() => ({ data: null }));
+    const ini = act?.inicio ?? (await supabase.rpc("refresh_now")).data as string | null;
+    if (ini) {
       const tope = Date.now() + 120_000;
       while (Date.now() < tope) {
-        await new Promise((r) => setTimeout(r, 2500));
+        await new Promise((r) => setTimeout(r, 1500));
         const { data } = await supabase.rpc("refresh_estado", { p_inicio: ini });
         const e = (data ?? {}) as { ghl?: { ok: boolean | null; at: string | null } | null; meta?: { ok: boolean | null; at: string | null } | null; calculo_at?: string | null; calculo_error?: string | null; ultima?: string | null };
         const paso = (x?: { ok: boolean | null; at: string | null } | null): Paso => (x?.at ? (x.ok ? "✓" : "✗") : "…");

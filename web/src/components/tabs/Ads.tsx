@@ -90,6 +90,7 @@ export function Ads({ from, to, reloadKey, o }: { from: string; to: string; relo
   const [cierres, setCierres] = useState<CierreRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [cargado, setCargado] = useState(""); // período y nivel de lo que hay en pantalla
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "spend", dir: -1 });
   const [onlyActive, setOnlyActive] = useState(false);
   const [verAgendas, setVerAgendas] = useState(false);
@@ -110,7 +111,9 @@ export function Ads({ from, to, reloadKey, o }: { from: string; to: string; relo
       const e = r.error ?? s.error ?? c.error ?? ti.error;
       const tm = new Map((ti.data ?? []).map((x) => [x.entity_id, x]));
       setShow((sr.data as typeof show) ?? null);
-      if (e) setErr(e.message);
+      // Si una consulta falla no se pone todo en cero: parecía que no había inversión (31-12)
+      if (e) { setErr(e.message); setLoading(false); return; }
+      setCargado(`${from}|${to}|${level}`);
       setRows(((r.data ?? []) as ReportRow[]).map((x) => ({ ...x, t1: Number(tm.get(x.entity_id)?.t1 ?? 0), t2: Number(tm.get(x.entity_id)?.t2 ?? 0), t3: Number(tm.get(x.entity_id)?.t3 ?? 0), nicho: Number(tm.get(x.entity_id)?.t1 ?? 0) + Number(tm.get(x.entity_id)?.t2 ?? 0) + Number(tm.get(x.entity_id)?.t3 ?? 0), spend: Number(x.spend), vendido: Number(x.vendido), cobrado: Number(x.cobrado) })));
       setSync((s.data ?? []) as SyncRow[]);
       setCierres(((c.data ?? []) as CierreRow[]).map((x) => ({ ...x, vendido: Number(x.vendido), cobrado: Number(x.cobrado) })));
@@ -122,6 +125,7 @@ export function Ads({ from, to, reloadKey, o }: { from: string; to: string; relo
   }, [from, to, level, reloadKey]);
 
   const visible = useMemo(() => {
+    if (cargado !== `${from}|${to}|${level}`) return [];
     const col = COLS.find((c) => c.key === sort.key);
     const list = onlyActive ? rows.filter((r) => r.status === "ACTIVE" || r.spend > 0) : rows;
     return [...list].sort((a, b) => {
@@ -131,7 +135,7 @@ export function Ads({ from, to, reloadKey, o }: { from: string; to: string; relo
       const vb = col ? col.get(b) : 0;
       return ((va ?? -Infinity) - (vb ?? -Infinity)) * sort.dir;
     });
-  }, [rows, sort, onlyActive]);
+  }, [rows, sort, onlyActive, cargado, from, to, level]);
 
   const total = useMemo(() => sumRows(rows), [rows]);
   // Ventas de Ads: todas las de la tabla de cierres, también las que no tienen el anuncio identificado
@@ -159,16 +163,17 @@ export function Ads({ from, to, reloadKey, o }: { from: string; to: string; relo
     ["ROAS", total.spend > 0 ? `${(ventas.cobrado / total.spend).toFixed(2)}x` : "—", total.spend > 0 ? `Sobre lo vendido, ${(ventas.vendido / total.spend).toFixed(2)}x` : "Sin inversión en el período"],
   ];
 
+  const alDia = cargado === `${from}|${to}|${level}`, delPeriodo = cargado.startsWith(`${from}|${to}|`);
   return (
     <div className="ads-scroll">
-      {err && <p className="error">Error: {err}</p>}
+      {err && <p className="error">{alDia ? "No se pudo traer lo último: ves los datos anteriores." : "No se pudieron traer los datos de este período."} Toca Actualizar. ({err})</p>}
 
       <section className="kpis ads-kpis" aria-busy={loading}>
         {kpis.map(([label, value, sub, detalle]) => (
           <div key={label} className="kpi" title={detalle || undefined}>
             <div className="kpi-label">{label}</div>
-            <div className="kpi-value">{value}</div>
-            {sub && <div className="kpi-sub">{sub}</div>}
+            <div className="kpi-value">{delPeriodo ? value : loading ? "…" : "—"}</div>
+            {sub && delPeriodo && <div className="kpi-sub">{sub}</div>}
           </div>
         ))}
       </section>
@@ -247,7 +252,7 @@ export function Ads({ from, to, reloadKey, o }: { from: string; to: string; relo
                   ))}
                 </tr>
               ))}
-              {!loading && visible.length === 0 && (
+              {!loading && !err && visible.length === 0 && (
                 <tr>
                   <td colSpan={COLS.length + 1} className="empty">
                     Sin datos en este período.

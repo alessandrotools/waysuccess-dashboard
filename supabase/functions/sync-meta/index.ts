@@ -5,6 +5,8 @@
 // Protegida con x-sync-key.
 // 24-11-2026 (v11): además guarda métricas POR HORA por anuncio en meta_insights_hourly (para el reporte 19:00→19:00 Chile).
 //   Si esa parte falla no rompe el sync diario: queda el error en detail.hourly_error.
+// 31-12-2026: los tres pedidos a Meta van a la vez, y primero se escriben las filas nuevas y después se borran las viejas
+//   (antes se borraba primero: quien miraba el dashboard en ese instante veía la inversión en cero).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -43,11 +45,23 @@ const utmContent = (tags?: string) => {
   return v && !v.includes("{{") ? v : null;
 };
 
-async function syncHourly(account: string, ACT: string, since: string, until: string) {
-  const tr = encodeURIComponent(JSON.stringify({ since, until }));
-  const ins = await pages(
-    `${G}/${ACT}/insights?level=ad&time_increment=1&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&time_range=${tr}&fields=ad_id,adset_id,campaign_id,spend,impressions,inline_link_clicks,actions&limit=500&access_token=${TOKEN}`,
+const pedirHoras = (ACT: string, since: string, until: string) =>
+  pages(
+    `${G}/${ACT}/insights?level=ad&time_increment=1&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&time_range=${encodeURIComponent(JSON.stringify({ since, until }))}&fields=ad_id,adset_id,campaign_id,spend,impressions,inline_link_clicks,actions&limit=500&access_token=${TOKEN}`,
   );
+
+// Escribe las filas nuevas y después borra las del rango que quedaron de una carga anterior
+async function reemplazar(tabla: string, rows: any[], account: string, since: string, until: string, sello: string) {
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await sb.from(tabla).upsert(rows.slice(i, i + 500));
+    if (error) throw error;
+  }
+  const { error } = await sb.from(tabla).delete().eq("account_id", account).gte("date", since).lte("date", until).lt("synced_at", sello);
+  if (error) throw error;
+}
+
+async function guardarHoras(ins: any[], account: string, since: string, until: string) {
+  const sello = new Date().toISOString();
   const rows = ins.map((r) => ({
     date: r.date_start,
     hour: Number(String(r.hourly_stats_aggregated_by_advertiser_time_zone).slice(0, 2)),
@@ -61,21 +75,25 @@ async function syncHourly(account: string, ACT: string, since: string, until: st
     landing_page_views: act(r.actions, ["landing_page_view", "omni_landing_page_view"]),
     synced_at: new Date().toISOString(),
   }));
-  const { error: delErr } = await sb.from("meta_insights_hourly").delete().eq("account_id", account).gte("date", since).lte("date", until);
-  if (delErr) throw delErr;
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error } = await sb.from("meta_insights_hourly").upsert(rows.slice(i, i + 500));
-    if (error) throw error;
-  }
+  await reemplazar("meta_insights_hourly", rows, account, since, until, sello);
   return rows.length;
 }
 
 async function syncAccount(account: string, since: string, until: string) {
   const ACT = `act_${account}`;
   // 1) Anuncios (nombres, conjunto, campaña, estado, miniatura, parámetros de URL, vista previa y página)
-  const ads = await pages(
+  const pedirAds = pages(
     `${G}/${ACT}/ads?fields=id,name,adset{id,name},campaign{id,name},effective_status,created_time,preview_shareable_link,creative{thumbnail_url,url_tags,effective_object_story_id,body}&limit=200&access_token=${TOKEN}`,
   );
+  // 2) Métricas diarias por anuncio
+  const fields = "ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,reach,clicks,inline_link_clicks,actions";
+  const tr = encodeURIComponent(JSON.stringify({ since, until }));
+  const pedirDias = pages(
+    `${G}/${ACT}/insights?level=ad&time_increment=1&time_range=${tr}&fields=${fields}&limit=500&access_token=${TOKEN}`,
+  );
+  const pedirHs = pedirHoras(ACT, since, until).then((v) => ({ v, e: null as unknown }), (e) => ({ v: [] as any[], e }));
+  const [ads, ins] = await Promise.all([pedirAds, pedirDias]);
+  const sello = new Date().toISOString();
   const adRows = ads.map((a) => ({
     ad_id: a.id,
     account_id: account,
@@ -99,12 +117,6 @@ async function syncAccount(account: string, since: string, until: string) {
     if (error) throw error;
   }
 
-  // 2) Métricas diarias por anuncio
-  const fields = "ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,reach,clicks,inline_link_clicks,actions";
-  const tr = encodeURIComponent(JSON.stringify({ since, until }));
-  const ins = await pages(
-    `${G}/${ACT}/insights?level=ad&time_increment=1&time_range=${tr}&fields=${fields}&limit=500&access_token=${TOKEN}`,
-  );
   const rows = ins.map((r) => ({
     date: r.date_start,
     ad_id: r.ad_id,
@@ -131,14 +143,9 @@ async function syncAccount(account: string, since: string, until: string) {
   if (missing.size) await sb.from("meta_ads").upsert([...missing.values()], { ignoreDuplicates: true });
 
   // Reemplaza el rango completo de esta cuenta (Meta corrige días recientes)
-  const { error: delErr } = await sb.from("meta_insights_daily").delete().eq("account_id", account).gte("date", since).lte("date", until);
-  if (delErr) throw delErr;
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error } = await sb.from("meta_insights_daily").upsert(rows.slice(i, i + 500));
-    if (error) throw error;
-  }
+  await reemplazar("meta_insights_daily", rows, account, since, until, sello);
   const out: Record<string, unknown> = { ads: adRows.length, insight_rows: rows.length, spend: rows.reduce((s, r) => s + r.spend, 0).toFixed(2) };
-  try { out.hourly_rows = await syncHourly(account, ACT, since, until); }
+  try { const hs = await pedirHs; if (hs.e) throw hs.e; out.hourly_rows = await guardarHoras(hs.v, account, since, until); }
   catch (e) { out.hourly_error = String((e as any)?.message ?? e); }
   return out;
 }
