@@ -1,14 +1,16 @@
 // 31-12-2026 (Agustín): la parte de Funnel. Cuánta gente entra a la página, cuánta ve el VSL y cuánta agenda. Solo tráfico de anuncios.
 // Datos: dash_funnel (landing_eventos, uno por persona, desde el 30-12). Antes de esa fecha, clics y visitas de Meta.
 import { useEffect, useState } from "react";
-import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { rpcReintento } from "../../lib/supabase";
 import { Panel, Tabla, dec, fecha, money, num, pct } from "../ui";
 
 interface Totales { gasto: number; clics: number; lpv: number; agendas: number; calificadas: number; nicho: number; nicho_paso: number; nicho_asistio: number; nicho_compro: number; asistio: number; compro: number; visitas?: number; play?: number; mitad?: number; calendario?: number }
 interface Pagina { lp: "larga" | "vsl"; visitas: number; play: number; mitad: number; boton: number; calendario: number; agendas: number; calificadas: number; nicho: number; paso: number; asistio: number; compro: number }
 interface Campana { id: string; nombre: string; gasto: number; clics: number; visitas: number; play: number | null; mitad: number | null; calendario: number | null; agendas: number; nicho: number }
+interface Vsl { desde: string | null; personas: number; duracion: number | null; mediana: number | null; terminaron: number; puntos: { t: number; n: number; larga: number; vsl: number }[] | null }
 interface Datos {
+  vsl?: Vsl | null;
   inicio: string; desde: string; hasta: string; propio: boolean; total: Totales; campanas: Campana[] | null; ab: Pagina[] | null;
   video: { lp: "larga" | "vsl"; play: boolean; personas: number; mitad: number; agendaron: number }[] | null;
   equipo: { movil: boolean; visitas: number }[] | null;
@@ -98,9 +100,11 @@ export function Funnel({ from, to, reloadKey }: { from: string; to: string; relo
             { k: "a", label: "Agendaron tras escucharlo", get: (v) => <Frac a={v.si.agendaron} b={v.si.personas} /> },
             { k: "n", label: "Agendaron sin escucharlo", get: (v) => (v.lp === "vsl" && !v.no.agendaron ? <span className="muted">No se puede</span> : <Frac a={v.no.agendaron} b={v.no.personas} />) },
           ]} />
-          <p className="nota">La mitad son 7:36 vistos con sonido. En la página de solo VSL el calendario se abre solo al llegar ahí. Todavía no se mide en qué minuto se va la gente.</p>
+          <p className="nota">La mitad son 7:36 vistos con sonido. En la página de solo VSL el calendario se abre solo al llegar ahí.</p>
         </Panel>
       )}
+
+      {d.propio && d.vsl && <Curva v={d.vsl} />}
 
       {d.ab && <Prueba ab={d.ab} inicio={d.inicio} />}
 
@@ -136,6 +140,33 @@ export function Funnel({ from, to, reloadKey }: { from: string; to: string; relo
         ]} />
       </Panel>
     </div>
+  );
+}
+
+// En qué minuto se van: de los que le dieron sonido, cuántos siguen ahí. Se guarda desde el 31-12, así que son menos que «Escucharon el VSL» de los primeros días.
+const reloj = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+function Curva({ v }: { v: Vsl }) {
+  const xs = (v.puntos ?? []).map((p) => ({ ...p, v: (r(p.n, v.personas) ?? 0) * 100 }));
+  const desde = v.desde ? new Date(v.desde).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
+  const caida = xs.slice(1).reduce<{ a: number; b: number; n: number } | null>((m, p, i) => (xs[i].n - p.n > (m?.n ?? 0) ? { a: xs[i].t, b: p.t, n: xs[i].n - p.n } : m), null);
+  return (
+    <Panel titulo="En qué minuto se van del VSL" extra={<span className="muted">{v.personas ? `${num(v.personas)} ${v.personas === 1 ? "persona" : "personas"} con sonido` : "Con sonido"}{desde ? `, desde el ${desde}` : ""}</span>}>
+      {!v.personas ? <p className="fu-v">Todavía nadie escuchó el VSL en este período desde que se mide. La curva aparece con la primera persona.</p> : <>
+        <p className="fu-v">{v.personas < 10 ? `Pocos casos todavía: ${num(v.terminaron)} de ${num(v.personas)} lo ${v.terminaron === 1 ? "terminó" : "terminaron"}.` : `La mitad se va antes del minuto ${reloj(v.mediana ?? 0)}. ${caida ? `Donde más se van es entre ${reloj(caida.a)} y ${reloj(caida.b)}: ${num(caida.n)} personas.` : ""} Lo ${v.terminaron === 1 ? "terminó" : "terminaron"} ${num(v.terminaron)} de ${num(v.personas)}.`}</p>
+        <div className="fu-g">
+          <ResponsiveContainer width="100%" height={240}>
+            <AreaChart data={xs} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="#e3e9eb" />
+              <XAxis dataKey="t" type="number" domain={[0, v.duracion ?? 900]} ticks={Array.from({ length: Math.floor((v.duracion ?? 900) / 120) + 1 }, (_, i) => i * 120)} tickFormatter={reloj} tick={{ fill: "#3d4f56", fontSize: 12 }} tickLine={false} axisLine={{ stroke: "#a9b8bd" }} />
+              <YAxis width={42} domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={(x) => `${x}%`} tick={{ fill: "#3d4f56", fontSize: 12 }} tickLine={false} axisLine={false} />
+              <Tooltip cursor={{ stroke: "#0d1b20", strokeWidth: 1 }} content={({ active, payload }) => { const p = payload?.[0]?.payload as (typeof xs)[number] | undefined; return active && p ? <div className="fu-t"><b>Minuto {reloj(p.t)}</b><span>Siguen {num(p.n)} de {num(v.personas)} ({Math.round(p.v)}%)</span><span>Página larga: {num(p.larga)}. Solo VSL: {num(p.vsl)}</span></div> : null; }} />
+              <Area dataKey="v" type="linear" stroke="#1d5b70" strokeWidth={2} fill="#1d5b70" fillOpacity={0.14} isAnimationActive={false} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="nota">Cuántos siguen viendo en cada momento, de los que le dieron sonido. Si alguien vuelve otro día, se suma a lo que ya había visto.</p>
+      </>}
+    </Panel>
   );
 }
 

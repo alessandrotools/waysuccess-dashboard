@@ -50,8 +50,14 @@ begin
   tot_ag as (select count(distinct event_key) filter (where agenda) agendas, count(distinct event_key) filter (where calif) calificadas, count(distinct event_key) filter (where nicho) nicho,
       count(distinct contact_id) filter (where nicho and paso) nicho_paso, count(distinct contact_id) filter (where nicho and paso and asistio) nicho_asistio, count(distinct contact_id) filter (where nicho and compro) nicho_compro,
       count(distinct contact_id) filter (where paso) paso, count(distinct contact_id) filter (where paso and asistio) asistio, count(distinct contact_id) filter (where compro) compro from ag where d between d0 and p_to),
-  tot_m as (select coalesce(sum(gasto), 0) gasto, coalesce(sum(clics), 0) clics, coalesce(sum(lpv), 0) lpv from m where d between d0 and p_to)
+  tot_m as (select coalesce(sum(gasto), 0) gasto, coalesce(sum(clics), 0) clics, coalesce(sum(lpv), 0) lpv from m where d between d0 and p_to),
+  -- segundos del VSL vistos con sonido, de las personas del período (se guarda desde el 31-12; tabla en 2026-12-31_vsl_segundos.sql)
+  vv as (select v.segundos s, v.duracion dur, pag.lp from landing_vsl v join pag on pag.sid = v.sid)
   select jsonb_build_object(
+    'vsl', (select jsonb_build_object('desde', (select min(created_at) from landing_vsl where sid not like 'prueba-%'), 'personas', count(*), 'duracion', max(dur),
+        'mediana', percentile_cont(0.5) within group (order by s), 'terminaron', count(*) filter (where s >= dur * 0.95),
+        'puntos', (select jsonb_agg(jsonb_build_object('t', t, 'n', (select count(*) from vv where s >= t), 'larga', (select count(*) from vv where s >= t and lp = 'larga'), 'vsl', (select count(*) from vv where s >= t and lp = 'vsl')) order by t)
+          from generate_series(0, (select max(dur) from vv), 30) t)) from vv),
     'inicio', ini, 'desde', d0, 'hasta', p_to, 'propio', propio,
     'total', (select to_jsonb(tot_m) from tot_m) || (select to_jsonb(tot_ag) from tot_ag) || case when propio then (select to_jsonb(tot_pag) from tot_pag) else '{}'::jsonb end,
     'video', (select jsonb_agg(z) from (select lp, play, count(*) personas, count(*) filter (where mitad) mitad, count(*) filter (where agendo) agendaron from pag group by 1, 2 order by 1, 2) z),
