@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { closers, objetivos, type DashDatos, type Filtros } from "../../lib/metricas";
-import { ChipProd, Kpi, Panel, Seg, Tabla, Valor, dec, ghlContacto, num, pct } from "../ui";
+import { TASAS, useTier } from "../../lib/oferta";
+import { closers, pasa, type DashDatos, type Filtros } from "../../lib/metricas";
+import { TierDe, Kpi, Panel, Seg, Tabla, Valor, dec, ghlContacto, num, pct } from "../ui";
 import { TONO_CLOSER, usePaleta } from "../../lib/paleta";
 import type { CSSProperties } from "react";
 
@@ -18,14 +19,14 @@ export function Equipo({ d, f, from, to, reloadKey, irASeguimientos }: { d: Dash
 
 function Closers({ d, f, from, to, irASeguimientos }: { d: DashDatos; f: Filtros; from: string; to: string; irASeguimientos: (c: string) => void }) {
   const filas = useMemo(() => closers(d, f, from, to), [d, f, from, to]);
-  const obj = objetivos(d);
+  const obj = { pct_asistencia: TASAS.asistencia, pct_oferta: TASAS.oferta, pct_cierre: TASAS.cierre };
   const tonos = usePaleta();
   // Cada closer con su tono del violeta de Equipo (Luca oscuro, Jenny medio, Mileces lila, Ale lavanda)
   const tonoDe = (c: string) => ({ "--tono": tonos[TONO_CLOSER[c] ?? 3] }) as CSSProperties;
   const r = (a: number, b: number) => (b > 0 ? a / b : null);
   const ok = (v: number | null, meta: number) => (v != null && v >= meta ? "en-meta" : "");
   return (
-    <Panel className="lleno" titulo="Closers" extra={<span className="muted">Comisión: 3% de lo cobrado (DFY y JessiK) · meta de cierres = plan (Proyecciones) prorrateada al período</span>}>
+    <Panel className="lleno" titulo="Closers" extra={<span className="muted">Comisión: 3% de lo cobrado · meta de cierres = plan (Proyecciones) prorrateada al período</span>}>
       <Tabla
         rows={filas}
         porPagina={12}
@@ -53,7 +54,7 @@ function Closers({ d, f, from, to, irASeguimientos }: { d: DashDatos; f: Filtros
         ]}
         vacio="Ningún closer con actividad en el período"
       />
-      <p className="nota">Tasas en verde = en meta (metas de Proyecciones: asistencia {pct(obj.pct_asistencia)}, oferta {pct(obj.pct_oferta)}, cierre {pct(obj.pct_cierre)}). La comisión no incluye el cobrado en seguimiento, igual que el Tracker [A CONFIRMAR].</p>
+      <p className="nota">Tasas en verde = en meta (metas del plan: asistencia {pct(obj.pct_asistencia)}, oferta {pct(obj.pct_oferta)}, cierre {pct(obj.pct_cierre)}). La comisión no incluye el cobrado en seguimiento, igual que el Tracker [A CONFIRMAR].</p>
     </Panel>
   );
 }
@@ -66,6 +67,7 @@ const hora = (s: string | null) => (s ? new Date(s).toLocaleString("es", { day: 
 function Setters({ from, to, reloadKey, f }: { from: string; to: string; reloadKey: number; f: Filtros }) {
   const [datos, setDatos] = useState<{ desde: string; filas: FilaSetter[]; pendientes: Pend[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const tierDe = useTier();
   useEffect(() => {
     let vivo = true;
     supabase.rpc("setter_equipo", { p_from: from, p_to: to }).then(({ data, error }) => { if (vivo) { setErr(error?.message ?? null); setDatos(data); } });
@@ -75,7 +77,7 @@ function Setters({ from, to, reloadKey, f }: { from: string; to: string; reloadK
   if (!datos) return <div className="vacio">Cargando…</div>;
   const tot = datos.filas.find((x) => x.grupo === "total");
   const show = (a: number, b: number) => (b ? a / b : null);
-  const pend = datos.pendientes.filter((p) => (f.closer === "Todos" || p.closer === f.closer) && (f.tier === "Todos" || p.tier === f.tier) && (f.producto === "Todos" || p.producto === f.producto));
+  const pend = datos.pendientes.map((p) => ({ ...p, tier: tierDe(p.contact_id) })).filter((p) => pasa(p, f, { fuente: true }));
   const colsGrupo = (titulo: string) => [
     { k: "k", label: titulo, align: "l" as const, get: (x: FilaSetter) => x.clave },
     { k: "a", label: "Agendas", get: (x: FilaSetter) => <Valor k="n" v={x.agendas} /> },
@@ -95,7 +97,7 @@ function Setters({ from, to, reloadKey, f }: { from: string; to: string; reloadK
       </div>
       <div className="fila2">
         <Panel titulo="Por setter"><Tabla rows={datos.filas.filter((x) => x.grupo === "setter")} cols={colsGrupo("Setter")} /></Panel>
-        <Panel titulo="Por tier"><Tabla rows={datos.filas.filter((x) => x.grupo === "tier").sort((a, b) => a.clave.localeCompare(b.clave))} cols={colsGrupo("Tier")} /></Panel>
+        <Panel titulo="Por ingreso declarado"><Tabla rows={datos.filas.filter((x) => x.grupo === "tier").sort((a, b) => a.clave.localeCompare(b.clave))} cols={colsGrupo("Grupo")} /></Panel>
       </div>
       <Panel className="lleno" titulo={`Agendas sin contactar · ${pend.length}`} extra={<span className="muted">Etapa “Agenda Contactada” del pipeline de Venta · desde {datos.desde}</span>}>
         <Tabla
@@ -105,8 +107,7 @@ function Setters({ from, to, reloadKey, f }: { from: string; to: string; reloadK
           cols={[
             { k: "n", label: "Lead", align: "l", get: (p) => { const u = ghlContacto(p.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer">{p.nombre ?? "—"}</a> : p.nombre ?? "—"; } },
             { k: "t", label: "Teléfono", get: (p) => { const u = ghlContacto(p.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer">{p.telefono ?? "—"}</a> : p.telefono ?? "—"; } },
-            { k: "p", label: "Producto", get: (p) => <ChipProd p={p.producto} /> },
-            { k: "ti", label: "Tier", get: (p) => p.tier },
+            { k: "ti", label: "Tier", get: (p) => <TierDe id={p.contact_id} /> },
             { k: "c", label: "Closer", get: (p) => p.closer ?? "—" },
             { k: "r", label: "Reservó", get: (p) => hora(p.agendada) },
             { k: "e", label: "Esperando", get: (p) => `${dec(p.horas_esperando)} h` },

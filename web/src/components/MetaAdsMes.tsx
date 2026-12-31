@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { rpcReintento, type ReportRow } from "../lib/supabase";
 import { iso, money, money0, num } from "../lib/format";
+import { agendasAds, gastoDe, parteDelMes, type DatosOferta } from "../lib/oferta";
 
 // Metas de ads del mes, copiadas de Proyecciones (artifact 1kQNgGyS…#marketing, doc area_marketing/AAAA-MM).
 // Semanas: S1 = 1–7, S2 = 8–14, S3 = 15–21, S4 = 22–28, S5 = 29 al fin de mes. Si cambian las proyecciones, cambiar acá.
@@ -51,7 +52,22 @@ function Barra({ titulo, real, meta, ritmo, fmt, detalle }: { titulo: string; re
   );
 }
 
-export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
+// Desde enero la meta es de agendas del nicho y sale de la base (metas_mes), con el ritmo semanal del plan.
+export function MetaAdsMes({ reloadKey, o }: { reloadKey: number; o: DatosOferta | null }) {
+  const hoy = iso(new Date()), ym = hoy.slice(0, 7), m = o?.metas.find((x) => x.mes.slice(0, 7) === ym);
+  if (!m) return <MetaCalificadas reloadKey={reloadKey} o={o} />;
+  const ini = `${ym}-01`, parte = parteDelMes(ym, +hoy.slice(8)), van = agendasAds(o, ini, hoy) ?? 0, gasto = gastoDe(o, ini, hoy) ?? 0;
+  const t = (x: string) => num(agendasAds(o, ini, hoy, [x]) ?? 0), rest = Math.max(1, new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate() - +hoy.slice(8) + 1), faltan = Math.max(0, m.agendas - van);
+  return (
+    <section className="card meta-mes">
+      <div className="meta-cab"><h2 className="section-title">Meta de {new Date().toLocaleString("es", { month: "long" })} · Ads</h2></div>
+      <Barra titulo="Agendas del nicho" real={van} meta={m.agendas} ritmo={m.agendas * parte} fmt={(n) => num(Math.round(n))} detalle={`T1 ${t("T1")} · T2 ${t("T2")} · T3 ${t("T3")} · faltan ${num(faltan)} en ${rest} días → ${(faltan / rest).toFixed(1)}/día`} />
+      <Barra titulo="Inversión" real={gasto} meta={m.inversion} ritmo={m.inversion * parte} fmt={(n) => money0(n)} detalle={`Costo por agenda del nicho ${van ? money(gasto / van) : "—"} · meta ≤ ${money(m.costo_agenda)}`} />
+    </section>
+  );
+}
+
+function MetaCalificadas({ reloadKey, o }: { reloadKey: number; o: DatosOferta | null }) {
   const [ahora, setAhora] = useState(() => new Date());
   const [row, setRow] = useState<{ spend: number; dfy: number; jessik: number; reag: number } | null>(null);
   const [act, setAct] = useState<Date | null>(null);
@@ -107,7 +123,7 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
         meta={metaCalif}
         ritmo={esperado(meta.dfy, ahora) + esperado(meta.jessik, ahora)}
         fmt={(n) => num(Math.round(n))}
-        detalle={`${num(reag)} volvieron tras 2 semanas · DFY ${num(row?.dfy ?? 0)}/${sum(meta.dfy)} · JessiK ${num(row?.jessik ?? 0)}/${sum(meta.jessik)} · faltan ${num(faltan)} en ${diasRest} días → ${(faltan / diasRest).toFixed(1)}/día`}
+        detalle={`${num(reag)} volvieron tras 2 semanas · del nicho ${num(agendasAds(o, `${mes}-01`, iso(ahora)) ?? 0)} · faltan ${num(faltan)} en ${diasRest} días → ${(faltan / diasRest).toFixed(1)}/día`}
       />
       <Barra
         titulo="Inversión"
@@ -121,7 +137,7 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
   );
 }
 
-// 04-12: misma barra para Orgánico. Agendas = calificadas (DFY o JessiK) con la misma regla que la tarjeta "Agendas" de Orgánico (org_base).
+// 04-12: misma barra para Orgánico. Agendas = calificadas con la misma regla que la tarjeta "Agendas" de Orgánico (org_base).
 export function MetaOrganicoMes({ reloadKey }: { reloadKey: number }) {
   const [ahora, setAhora] = useState(() => new Date());
   const [agendas, setAgendas] = useState<number | null>(null);

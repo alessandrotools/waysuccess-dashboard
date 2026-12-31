@@ -83,16 +83,16 @@
    "Agus: contá cuántas de las de mañana tenían lugar hoy (10 min)."
   ],
   "frase": "Vi que agendaste para mañana, ¿sería una locura si la hacemos ahora?",
-  "arreglada": "Sube 2 semanas seguidas, con 20 agendas DFY o más en cada una.",
+  "arreglada": "Sube 2 semanas seguidas, con 20 agendas del nicho o más en cada una.",
   "si_no": "Compará si las de hoy asisten más que las de mañana. En noviembre y diciembre no vimos una diferencia clara. Si sigue igual, poné el esfuerzo en contactar a todos antes de la cita.",
   "fuente": "Hormozi, $100M Sales Teams · playbook final (calendario «para ya») · dato de asistencia según la espera: nuestro"
  },
  {
   "clave": "asistencia",
   "nombre": "Asistencia",
-  "meta": "70 % o más. Alarma: menos de 60 %.",
+  "meta": "65 % o más. Alarma: menos de 60 %.",
   "dueno": "Laura hasta el traspaso; el closer desde que recibe la cita",
-  "primero": "Comprobá que todas las citas pasadas tengan resultado cargado y mirá DFY solo: con citas sin cargar, el porcentaje no vale.",
+  "primero": "Comprobá que todas las citas pasadas tengan resultado cargado y mirá solo el nicho (T1 a T3): con citas sin cargar, el porcentaje no vale.",
   "causas": [
    {
     "si": "Los que faltaron no tuvieron contacto antes de la cita.",
@@ -127,7 +127,7 @@
    "Agus: separá los que faltaron entre contactados y no contactados (15 min)."
   ],
   "frase": "Te espera [closer] el [día] a las [hora]. ¿La aceptas ahora mientras hablamos?",
-  "arreglada": "70 % o más en 14 días, con 40 citas DFY o más y ninguna sin resultado.",
+  "arreglada": "65 % o más en 14 días, con 40 citas del nicho o más y ninguna sin resultado.",
   "si_no": "Agus y Laura llaman a 10 que faltaron y les preguntan qué pasó. Se cambia una sola cosa: el primer mensaje, el triaje o el anuncio.",
   "fuente": "Hormozi, $100M Sales Teams · Cole Gordon, video de asistencia 2026 · playbook final · señal de contacto previo y umbral de salida: nuestro"
  },
@@ -171,7 +171,7 @@
    "Closers: llamen hoy a los que cumplían y no recibieron oferta (10 min cada uno)."
   ],
   "frase": "Si [persona] tiene que estar para decidir, ¿se puede sumar ahora? Si no, agendemos ya una llamada con los dos.",
-  "arreglada": "90 % o más en 14 días, con 20 asistencias DFY o más, y cada «no» con su motivo.",
+  "arreglada": "90 % o más en 14 días, con 20 asistencias del nicho o más, y cada «no» con su motivo.",
   "si_no": "Agus escucha 5 llamadas sin oferta completas. Si el motivo se repite en todos los closers, se corrige el triaje; si es de una persona, se entrena esa parte.",
   "fuente": "Hormozi, $100M Sales Teams · playbook final (regla de oferta y condiciones) · tiempos del guion y umbral de salida: nuestro"
  },
@@ -259,7 +259,7 @@
    "Todos: practiquen en parejas la objeción más repetida en la reunión diaria (10 min)."
   ],
   "frase": "Fuera del dinero, ¿hay algo más que te frene para empezar?",
-  "arreglada": "15 % o más en 30 días, con 40 asistencias DFY o más. El plan se cumple con 20 %.",
+  "arreglada": "15 % o más en 30 días, con 40 asistencias del nicho o más. El plan se cumple con 20 %.",
   "si_no": "Compará 3 ventas con 3 perdidas parecidas y buscá qué fue distinto. Cambiá una sola cosa y medila 14 días.",
   "fuente": "Hormozi, $100M Sales Teams (guía de diagnóstico y 5 objeciones) · Javier Ramírez Lugo, con Darren Lee · umbral de salida: nuestro"
  },
@@ -346,10 +346,10 @@
  },
  {
   "clave": "agendas",
-  "nombre": "Agendas calificadas DFY",
-  "meta": "109 al mes, unas 25 por semana.",
+  "nombre": "Agendas del nicho",
+  "meta": "250 en enero: unas 42 hasta el 10, 54, 71 y 83 por semana.",
   "dueno": "Agus, con Emi",
-  "primero": "Comprobá que estés mirando solo DFY calificadas y que la página, el formulario y el calendario funcionen desde un teléfono.",
+  "primero": "Comprobá que estés mirando solo las del nicho y que la página, el formulario y el calendario funcionen desde un teléfono.",
   "causas": [
    {
     "si": "La página, el formulario o el calendario fallan, o no hay horarios.",
@@ -384,7 +384,7 @@
    "Agus: calculá cuántas agendas por día faltan para llegar a la meta (5 min)."
   ],
   "frase": "¿Sigues buscando que más gente conozca [negocio]?",
-  "arreglada": "25 agendas DFY calificadas o más por semana, 2 semanas seguidas.",
+  "arreglada": "El ritmo semanal del plan, 2 semanas seguidas.",
   "si_no": "Lo que faltó se suma a la meta de la semana siguiente. Agus y Emi eligen un solo cambio de anuncios, con lo que ya funcionó como base.",
   "fuente": "Hormozi, $100M Leads y $100M Sales Teams · playbook final · ritmo semanal y umbral de salida: nuestro"
  },
@@ -428,7 +428,7 @@
    "Agus: pasale a Emi el ejemplo más claro, con la frase del lead (5 min)."
   ],
   "frase": "Cuando inviertes en tu negocio, ¿quién más decide contigo?",
-  "arreglada": "9 de cada 10 en 14 días, con 20 asistencias DFY o más y todas con quién decide cargado.",
+  "arreglada": "9 de cada 10 en 14 días, con 20 asistencias del nicho o más y todas con quién decide cargado.",
   "si_no": "Agus, Emi y Laura escriben en 30 minutos qué es un lead calificado y qué pasa con el que no. Se cambia una sola cosa: el anuncio, el formulario o el triaje.",
   "fuente": "Bertuzzi, The Sales Development Playbook · Hormozi, $100M Sales Teams · playbook final · piso de 10.000, meta y umbral de salida: nuestro"
  },

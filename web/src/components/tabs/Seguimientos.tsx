@@ -1,14 +1,13 @@
 import { useMemo, useState } from "react";
 import { ETAPA_CORTA, ETAPAS_SEGUIMIENTO, seguimientos, topObjeciones, type DashDatos, type Filtros } from "../../lib/metricas";
-import { Barras, C, ChipProd, Panel, Seg, Tabla, fecha, ghlContacto, num, pct } from "../ui";
+import { Barras, C, ChipTier, Panel, Seg, Tabla, fecha, ghlContacto, num, pct } from "../ui";
 
 export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; setCloser: (c: string) => void }) {
   const [etapa, setEtapa] = useState<string>("Todos");
-  const [prodObj, setProdObj] = useState<"Todos" | "DFY" | "JessiK">("Todos");
   const todas = useMemo(() => seguimientos(d, f), [d, f]);
   const sinCloser = useMemo(() => seguimientos(d, { ...f, closer: "Todos" }), [d, f]);
   const filas = etapa === "Todos" ? todas : todas.filter((x) => x.etapa === etapa);
-  const obj = useMemo(() => topObjeciones(d, new Set(filas.map((x) => x.persona)), prodObj), [d, filas, prodObj]);
+  const obj = useMemo(() => topObjeciones(d, new Set(filas.map((x) => x.persona))), [d, filas]);
   const closersM = [...new Set(sinCloser.map((x) => x.closer ?? "Sin closer"))].sort();
   const cuenta = (c: string | null, e: string | null) => sinCloser.filter((x) => (c == null || (x.closer ?? "Sin closer") === c) && (e == null || x.etapa === e)).length;
 
@@ -27,8 +26,7 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
               { k: "n", label: "Lead", align: "l", get: (x) => { const u = ghlContacto(x.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer">{x.nombre ?? "—"}</a> : x.nombre ?? "—"; } },
               { k: "t", label: "Teléfono", get: (x) => { const u = ghlContacto(x.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer">{x.telefono ?? "—"}</a> : x.telefono ?? "—"; } },
               { k: "c", label: "Closer", get: (x) => x.closer ?? "—" },
-              { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} /> },
-              { k: "ti", label: "Tier", get: (x) => x.tier ?? "—" },
+              { k: "ti", label: "Tier", get: (x) => <ChipTier t={x.tier} /> },
               { k: "e", label: "Etapa", get: (x) => ETAPA_CORTA[x.etapa] ?? x.etapa },
               { k: "m", label: "Motivo", align: "l", get: (x) => <span className="recorte" title={x.motivo ?? ""}>{x.motivo ?? "—"}</span> },
               { k: "f", label: "Llamada", get: (x) => fecha(x.fecha_llamada) },
@@ -55,9 +53,9 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
               </table>
             </div>
           </Panel>
-          <Panel className="lleno" titulo="Top 5 objeciones" fuente="GHL" extra={<Seg label="Producto" value={prodObj} onChange={setProdObj} options={[["Todos", "Todos"], ["DFY", "DFY"], ["JessiK", "JessiK"]] as const} />}>
+          <Panel className="lleno" titulo="Top 5 objeciones" fuente="GHL">
             <div className="grafico">
-              <Barras horizontal data={obj.top.map((o) => ({ k: o.objecion, v: o.pct }))} x="k" series={[{ key: "v", label: "% de leads", color: prodObj === "DFY" ? C.dfy : prodObj === "JessiK" ? C.jessik : C.neutro }]} fmt={pct} />
+              <Barras horizontal data={obj.top.map((o) => ({ k: o.objecion, v: o.pct }))} x="k" series={[{ key: "v", label: "% de leads", color: C.neutro }]} fmt={pct} />
             </div>
             <p className="nota">{obj.total} leads de la tabla con motivo cargado en GHL (Motivo de pérdida · Motivo de no venta · Razón de seguimiento).</p>
           </Panel>

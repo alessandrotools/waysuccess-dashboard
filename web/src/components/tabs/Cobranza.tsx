@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { cobranza, derivadas, variacion, type DashDatos, type Filtros } from "../../lib/metricas";
-import { Barras, C, ChipProd, Kpi, Panel, Seg, Tabla, fecha, money, num, pct } from "../ui";
+import { Barras, C, ChipTier, Kpi, Panel, Seg, Tabla, fecha, money, num, pct } from "../ui";
 
 type Vista = "pagos" | "clientes" | "cierres";
 export function Cobranza({ d, f, from, to }: { d: DashDatos; f: Filtros; from: string; to: string }) {
@@ -43,7 +43,7 @@ export function Cobranza({ d, f, from, to }: { d: DashDatos; f: Filtros; from: s
               { k: "c", label: "Cliente", align: "l", get: (p) => p.cliente ?? "—" },
               { k: "cl", label: "Closer", get: (p) => p.closer ?? "—" },
               { k: "fu", label: "Fuente", get: (p) => p.fuente ?? "—" },
-              { k: "p", label: "Producto", get: (p) => p.producto ?? "—" },
+              { k: "p", label: "Tier", get: (p) => <ChipTier t={p.tier} />, csv: (p) => p.tier },
               { k: "co", label: "Cobrado", get: (p) => money(p.cobrado) },
               { k: "v", label: "Vendido original", get: (p) => money(p.vendido_original) },
               { k: "a", label: "Cobrado acumulado", get: (p) => money(p.cobrado_acumulado) },
@@ -59,7 +59,7 @@ export function Cobranza({ d, f, from, to }: { d: DashDatos; f: Filtros; from: s
                 { k: "f", label: "Ingreso", get: (x) => fecha(x.fecha_cierre) },
                 { k: "n", label: "Cliente", align: "l", get: (x) => x.nombre ?? "—" },
                 { k: "c", label: "Closer", get: (x) => x.closer ?? "—" },
-                { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} /> },
+                { k: "p", label: "Tier", get: (x) => <ChipTier t={x.tier} /> },
                 { k: "fu", label: "Fuente", get: (x) => x.fuente ?? "—" },
                 { k: "v", label: "Vendido", get: (x) => money(x.valor) },
                 { k: "co", label: "Cobrado", get: (x) => money(x.cobrado_ok) },
@@ -83,7 +83,7 @@ export function Cobranza({ d, f, from, to }: { d: DashDatos; f: Filtros; from: s
               { k: "f", label: "Fecha", get: (x) => fecha(x.fecha_cierre), csv: (x) => x.fecha_cierre },
               { k: "n", label: "Cliente", align: "l", get: (x) => x.nombre ?? "—" },
               { k: "c", label: "Closer", get: (x) => x.closer ?? "—" },
-              { k: "o", label: "Oferta", get: (x) => x.producto, csv: (x) => x.producto },
+              { k: "o", label: "Tier", get: (x) => <ChipTier t={x.tier} />, csv: (x) => x.tier },
               { k: "v", label: "Vendido", get: (x) => money(x.valor), csv: (x) => x.valor },
               { k: "co", label: "Cobrado", get: (x) => money(x.cobrado_ok), csv: (x) => x.cobrado_ok },
               { k: "pl", label: "Plan", get: (x) => x.plan_pago ?? "—" },

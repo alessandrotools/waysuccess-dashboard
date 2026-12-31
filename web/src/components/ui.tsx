@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { usePaleta } from "../lib/paleta";
+import { useTier } from "../lib/oferta";
 import {
   Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -34,11 +35,12 @@ export function Valor({ k, v, txt }: { k: TipoDato; v: number | null | undefined
 export const ghlContacto = (id: string | null | undefined) => (id && !id.startsWith("hoja-") ? `https://app.gohighlevel.com/v2/location/fssMXOOdUdCpuTFkSTGc/contacts/detail/${id}` : null);
 
 // ───────── Controles ─────────
+// type="button": dentro de un formulario, sin esto el primer toque lo guardaba y lo cerraba (30-12, carga de llamadas)
 export function Seg<T extends string>({ value, options, onChange, label, className = "" }: { value: T; options: readonly (readonly [T, ReactNode])[]; onChange: (v: T) => void; label: string; className?: string }) {
   return (
     <div className={`seg ${className}`} role="tablist" aria-label={label}>
       {options.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={value === k} className={value === k ? "on" : ""} onClick={() => onChange(k)}>{l}</button>
+        <button key={k} type="button" role="tab" aria-selected={value === k} className={value === k ? "on" : ""} onClick={() => onChange(k)}>{l}</button>
       ))}
     </div>
   );
@@ -155,7 +157,7 @@ export function Barras({ data, x, series, fmt = num, alto = "100%", horizontal =
         {horizontal ? <YAxis type="category" dataKey={x} {...ejes} width={150} interval={0} /> : <YAxis {...ejes} tickFormatter={fmtEje(fmt)} width={56} />}
         <Tooltip {...tt} formatter={(v: number, n: string) => [fmt(v), n]} />
         {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12, color: "var(--text-2)" }} iconType="circle" iconSize={8} />}
-        {series.map((s) => <Bar key={s.key} dataKey={s.key} name={s.label} fill={col(s.color)} stackId={s.stack} radius={s.stack ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} maxBarSize={36} />)}
+        {series.map((s) => <Bar key={s.key} isAnimationActive={false} dataKey={s.key} name={s.label} fill={col(s.color)} stackId={s.stack} stroke={s.stack ? "var(--surface)" : undefined} strokeWidth={s.stack ? 1.5 : 0} radius={s.stack ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} maxBarSize={36} />)}
       </BarChart>
     </ResponsiveContainer>
   );
@@ -172,7 +174,7 @@ export function Lineas({ data, x, series, fmt = pct, alto = "100%" }: { data: Re
         <YAxis {...ejes} tickFormatter={fmt} width={48} />
         <Tooltip {...tt} cursor={{ stroke: "var(--axis)" }} formatter={(v: number, n: string) => [fmt(v), n]} />
         {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12, color: "var(--text-2)" }} iconType="circle" iconSize={8} />}
-        {series.map((s) => <Line key={s.key} dataKey={s.key} name={s.label} stroke={col(s.color)} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--surface)" }} activeDot={{ r: 5 }} connectNulls />)}
+        {series.map((s) => <Line key={s.key} isAnimationActive={false} dataKey={s.key} name={s.label} stroke={col(s.color)} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--surface)" }} activeDot={{ r: 5 }} connectNulls />)}
       </LineChart>
     </ResponsiveContainer>
   );
@@ -194,7 +196,7 @@ export function BarrasMes({ data, series, fmt = num, meta }: { data: Record<stri
         <Tooltip {...tt} formatter={(v: number, n: string) => [fmt(v), n]} />
         {(series.length > 1 || hayMeta) && <Legend wrapperStyle={{ fontSize: 11, color: "var(--text-2)" }} iconType="circle" iconSize={7} />}
         {series.map((s, si) => (
-          <Bar key={s.key} dataKey={s.key} name={s.label} stackId={series.length > 1 ? "m" : undefined} fill={col(s.color)} maxBarSize={44}
+          <Bar key={s.key} isAnimationActive={false} dataKey={s.key} name={s.label} stackId={series.length > 1 ? "m" : undefined} fill={col(s.color)} maxBarSize={44}
             radius={series.length > 1 && si < series.length - 1 ? 0 : [4, 4, 0, 0]}>
             {series.length === 1 && data.map((_, i) => <Cell key={i} fill={col(i === ultimo ? s.color : "tono:1")} />)}
           </Bar>
@@ -230,5 +232,6 @@ export function Progreso({ v }: { v: number | null }) {
   return <span className="prog"><span className={`prog-bar ${cls}`} style={{ width: `${Math.min(100, v * 100)}%` }} /><span className="prog-n">{pct(v)}</span></span>;
 }
 
-// Chip de producto
-export const ChipProd = ({ p }: { p: string | null | undefined }) => (p === "DFY" ? <span className="chip chip-dfy">DFY</span> : p === "JessiK" ? <span className="chip chip-jessik">JessiK</span> : <span className="muted">—</span>);
+// Tier (30-12: reemplaza al chip DFY / JessiK)
+export const ChipTier = ({ t }: { t: string | null | undefined }) => <span className={`chip-t ${/^T[123]$/.test(t ?? "") ? `n${t![1]}` : ""}`}>{t ?? "Sin dato"}</span>;
+export const TierDe = ({ id }: { id: string | null | undefined }) => <ChipTier t={useTier()(id)} />;

@@ -5,6 +5,8 @@ import { iso, addDays } from "./lib/format";
 import { FECHA_INICIO_DATOS, FILTROS_VACIOS, opcionesFiltros, type DashDatos, type Filtros } from "./lib/metricas";
 import { Seg } from "./components/ui";
 import { BASE, PaletaContext, escala, varsPestana } from "./lib/paleta";
+import { TierContext, aplicar, type DatosOferta } from "./lib/oferta";
+import { Oferta } from "./components/tabs/Oferta";
 import { Resumen } from "./components/tabs/Resumen";
 import { Equipo } from "./components/tabs/Equipo";
 import { Seguimientos } from "./components/tabs/Seguimientos";
@@ -80,16 +82,16 @@ function rangeFor(p: Preset): [string, string] {
 
 // ───────── Pestañas ─────────
 // 16-11 (dueño): fuera Tendencias, Ciclo, Clientes, Números, Gráficos y Hoy (Hoy ya es un filtro de período)
-type Tab = "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
+type Tab = "oferta" | "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
 const TABS: [Tab, string][] = [
-  ["resumen", "Resumen"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Ads"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
+  ["resumen", "Resumen"], ["oferta", "Oferta"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Ads"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
 ];
 const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Control diario tiene su propio selector de día
 
 // ───────── Estado en la URL (filtros, pestaña y período se comparten con el enlace) ─────────
 function leerURL() {
   const q = new URLSearchParams(location.search);
-  const preset = (q.get("p") as Preset) || "today"; // 14-11: por defecto Hoy
+  const preset = (q.get("p") as Preset) || "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
   const [f0, t0] = rangeFor(preset === "custom" ? "today" : preset);
   const viejo: Record<string, Tab> = { comercial: "resumen" };
   const tabQ = q.get("tab") ?? "";
@@ -98,7 +100,7 @@ function leerURL() {
     preset,
     from: preset === "custom" ? clamp(q.get("desde") || f0) : f0,
     to: preset === "custom" ? q.get("hasta") || t0 : t0,
-    f: { producto: (q.get("producto") as Filtros["producto"]) || "Todos", closer: q.get("closer") || "Todos", tier: q.get("tier") || "Todos", fuente: q.get("fuente") || "Todas" } as Filtros,
+    f: { producto: "Todos", closer: q.get("closer") || "Todos", tier: q.get("tier") || "Todos", fuente: q.get("fuente") || "Todas" } as Filtros,
   };
 }
 
@@ -108,7 +110,10 @@ export function Dashboard({ email }: { email: string }) {
   const [preset, setPreset] = useState<Preset>(ini.preset);
   const [[from, to], setRange] = useState<[string, string]>([ini.from, ini.to]);
   const [f, setF] = useState<Filtros>(ini.f);
-  const [d, setD] = useState<DashDatos | null>(null);
+  const [crudo, setD] = useState<DashDatos | null>(null);
+  const [oferta, setOferta] = useState<DatosOferta | null>(null);
+  const d = useMemo(() => (crudo ? aplicar(crudo, oferta) : null), [crudo, oferta]);
+  const tiers = useMemo(() => new Map((oferta?.tiers ?? []).map((t) => [t[0], t[2]])), [oferta]);
   const [err, setErr] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -122,9 +127,11 @@ export function Dashboard({ email }: { email: string }) {
   // Datos crudos (una sola foto para todas las pestañas)
   useEffect(() => {
     let vivo = true;
-    rpcReintento("dash_datos").then(({ data, error }) => {
+    // Las dos juntas: sin los tiers la primera pantalla mostraría números sin clasificar
+    Promise.all([rpcReintento("dash_datos"), rpcReintento<DatosOferta>("dash_oferta")]).then(([{ data, error }, of]) => {
       if (!vivo) return;
-      setErr(error?.message ?? null);
+      setErr(error?.message ?? of.error?.message ?? null);
+      if (of.data) setOferta(of.data);
       if (data) {
         const dd = data as DashDatos;
         // 16-11: el 15-11 se crearon en GHL 9 oportunidades "Ganadas" duplicadas de clientes de octubre, sin email ni teléfono
@@ -149,7 +156,7 @@ export function Dashboard({ email }: { email: string }) {
   // Closer: solo sus números (Equipo filtrado a él) + sus seguimientos y cobranza. Laura (finanzas): lo operativo,
   // hasta que Rod lo monte en su project tracker.
   const PORROL: Record<string, Tab[]> = {
-    owner: vistaTotal ? ["resumen", "diario", "equipo", "ads", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
+    owner: vistaTotal ? ["resumen", "oferta", "diario", "equipo", "ads", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
     closer: ["diario", "equipo", "seguimientos", "cobranza"],
     finanzas: ["diario", "equipo", "seguimientos", "metas", "cobranza"],
   };
@@ -164,7 +171,6 @@ export function Dashboard({ email }: { email: string }) {
     const q = new URLSearchParams();
     q.set("tab", tab); q.set("p", preset);
     if (preset === "custom") { q.set("desde", from); q.set("hasta", to); }
-    if (f.producto !== "Todos") q.set("producto", f.producto);
     if (f.closer !== "Todos") q.set("closer", f.closer);
     if (f.tier !== "Todos") q.set("tier", f.tier);
     if (f.fuente !== "Todas") q.set("fuente", f.fuente);
@@ -205,19 +211,19 @@ export function Dashboard({ email }: { email: string }) {
     setTimeout(() => setProg(null), 6000);
   }, []);
 
-  const opts = d ? opcionesFiltros(d) : { closers: [], tiers: ["S", "A", "B", "C"], fuentes: ["Ads", "Orgánico", "Referidos", "Afiliados"] };
+  const opts = d ? opcionesFiltros(d) : { closers: [], tiers: ["Nicho", "T1", "T2", "T3", "T4", "Fuera"], fuentes: ["Ads", "Orgánico", "Referidos", "Afiliados"] };
   // Filtros activos → contador del botón y chips con ✕
-  const activos: { k: keyof Filtros; label: string; vacio: string }[] = [
-    f.producto !== "Todos" ? { k: "producto" as const, label: `Producto: ${f.producto === "DFY" ? "DFY $30k" : "JessiK"}`, vacio: "Todos" } : null,
+  const activos = ([
     !d?.closer_fijo && f.closer !== "Todos" ? { k: "closer" as const, label: `Closer: ${f.closer}`, vacio: "Todos" } : null,
     f.tier !== "Todos" ? { k: "tier" as const, label: `Tier: ${f.tier}`, vacio: "Todos" } : null,
     f.fuente !== "Todas" ? { k: "fuente" as const, label: `Fuente: ${f.fuente}`, vacio: "Todas" } : null,
-  ].filter((x): x is { k: keyof Filtros; label: string; vacio: string } => !!x);
+  ] as ({ k: keyof Filtros; label: string; vacio: string } | null)[]).filter((x) => x != null);
   const nActivos = activos.length;
   const ultima = d?.sync?.ghl ? new Date(d.sync.ghl).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
   const props = d ? { d, f: fEf, from, to } : null;
 
   return (
+    <TierContext.Provider value={tiers}>
     <PaletaContext.Provider value={escala(BASE[tab])}>
     <div className="app" data-tab={tab} style={varsPestana(tab) as React.CSSProperties}>
       <header className="barra">
@@ -268,9 +274,8 @@ export function Dashboard({ email }: { email: string }) {
             </button>
             {panel === "filtros" && (
               <div className="popover" role="dialog" aria-label="Filtros">
-                <div className="filtro-fila"><span>Producto</span><Seg label="Producto" className="seg-oferta" value={f.producto} onChange={(v) => setF({ ...f, producto: v })} options={[["Todos", "Todos"], ["DFY", "DFY $30k"], ["JessiK", "JessiK"]] as const} /></div>
                 {!d?.closer_fijo && <div className="filtro-fila"><span>Closer</span><Seg label="Closer" value={f.closer} onChange={(v) => setF({ ...f, closer: v })} options={[["Todos", "Todos"], ...opts.closers.map((c) => [c, c] as const)] as const} /></div>}
-                <div className="filtro-fila"><span>Tier</span><Seg label="Tier setter" value={f.tier} onChange={(v) => setF({ ...f, tier: v })} options={[["Todos", "Todos"], ...opts.tiers.map((t) => [t, t] as const)] as const} /></div>
+                <div className="filtro-fila"><span>Tier</span><Seg label="Tier" value={f.tier} onChange={(v) => setF({ ...f, tier: v })} options={[["Todos", "Todos"], ...opts.tiers.map((t) => [t, t] as const)] as const} /></div>
                 <div className="filtro-fila"><span>Fuente</span><Seg label="Fuente" value={f.fuente} onChange={(v) => setF({ ...f, fuente: v })} options={[["Todas", "Todas"], ...opts.fuentes.map((x) => [x, x] as const)] as const} /></div>
                 <div className="pop-acciones">
                   <button className="link" onClick={() => { setF({ ...FILTROS_VACIOS, closer: d?.closer_fijo ?? "Todos" }); }}>Limpiar todo</button>
@@ -298,11 +303,12 @@ export function Dashboard({ email }: { email: string }) {
         {err && <p className="error">Error: {err}</p>}
         {d && !permitidas.includes(tab) ? <div className="vacio">Sin acceso a esta sección.</div>
           : tab === "centro" ? <CentroComercial isOwner={esOwner} reloadKey={reloadKey} />
-          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} />
-          : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} />
+          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} o={oferta} alCargar={() => setReloadKey((k) => k + 1)} />
+          : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} o={oferta} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />
           : !props ? <div className="vacio">Cargando datos…</div>
-          : tab === "resumen" ? <Resumen {...props} />
+          : tab === "resumen" ? <Resumen {...props} o={oferta} verOferta={permitidas.includes("oferta") ? () => setTab("oferta") : undefined} />
+          : tab === "oferta" && esOwner ? <Oferta {...props} o={oferta} />
           : tab === "equipo" ? <Equipo {...props} reloadKey={reloadKey} irASeguimientos={(c) => { setF({ ...f, closer: c }); setTab("seguimientos"); }} />
           : tab === "seguimientos" ? <Seguimientos d={props.d} f={props.f} setCloser={(c) => setF({ ...f, closer: c })} />
           : tab === "metas" ? <Metas {...props} />
@@ -311,6 +317,7 @@ export function Dashboard({ email }: { email: string }) {
       </main>
     </div>
     </PaletaContext.Provider>
+    </TierContext.Provider>
   );
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { type CierreRow, type Level, type ReportRow, type SyncRow } from "../../lib/supabase";
 import { rpcReintento } from "../../lib/supabase";
 import { costPer, money, num, pct, ratio } from "../../lib/format";
+import type { DatosOferta } from "../../lib/oferta";
 import { AgendasCalificadas } from "../AgendasCalificadas";
 import { AgendasBrutas } from "../AgendasBrutas";
 import { MetaAdsMes } from "../MetaAdsMes";
@@ -19,6 +20,7 @@ interface Col {
   title?: string;
   get: (r: ReportRow) => number | null;
   fmt: (n: number | null) => string;
+  celda?: (r: ReportRow) => string;
 }
 
 // Calificadas = todo lo que no es "Menos de $10k" (antes del 25-10, "Menos de $5k"): suma las dos ramas de GHL
@@ -27,6 +29,9 @@ const calif = (r: ReportRow) => r.calificadas + (r.calificadas_jessik ?? 0);
 const COLS: Col[] = [
   { key: "spend", label: "Inversión", get: (r) => r.spend, fmt: money },
   { key: "agendas", label: "Agendas", title: "Contactos que agendaron en el período", get: (r) => r.agendas, fmt: num },
+  { key: "nicho", label: "Del nicho", title: "Agendas de T1, T2 y T3", get: (r) => r.nicho ?? 0, fmt: num },
+  { key: "cpn", label: "$ / del nicho", title: "Inversión ÷ agendas del nicho. Meta de enero: US$120", get: (r) => costPer(r.spend, r.nicho ?? 0), fmt: money },
+  { key: "t1", label: "T1 · T2 · T3", title: "T1: US$50.000 al mes o más. T2: US$20.000 a 50.000. T3: hasta US$20.000. Ordena por T1", get: (r) => r.t1 ?? 0, fmt: num, celda: (r) => `${num(r.t1 ?? 0)} · ${num(r.t2 ?? 0)} · ${num(r.t3 ?? 0)}` },
   { key: "cpa", label: "$ / agenda", get: (r) => costPer(r.spend, r.agendas), fmt: money },
   { key: "calificadas", label: "Calificadas", title: "Agendas calificadas: facturación de US$10k/mes o más (antes del 25-10, US$5k o más)", get: (r) => calif(r), fmt: num },
   { key: "cpq", label: "$ / calificada", get: (r) => costPer(r.spend, calif(r)), fmt: money },
@@ -70,15 +75,15 @@ function sumRows(rows: ReportRow[]): ReportRow {
     entity_id: "total", entity_name: "Total", parent_name: null, status: null, thumbnail_url: null,
     spend: 0, impressions: 0, clicks: 0, link_clicks: 0, landing_page_views: 0, meta_schedules: 0,
     agendas: 0, calificadas: 0, calificadas_jessik: 0, asistencias: 0, ofertas: 0, cierres: 0, vendido: 0, cobrado: 0,
-    agendas_reag: 0, calificadas_reag: 0, calificadas_jessik_reag: 0,
+    t1: 0, t2: 0, t3: 0, nicho: 0, agendas_reag: 0, calificadas_reag: 0, calificadas_jessik_reag: 0,
   };
   for (const r of rows)
-    for (const k of ["spend", "impressions", "clicks", "link_clicks", "landing_page_views", "meta_schedules", "agendas", "calificadas", "calificadas_jessik", "asistencias", "ofertas", "cierres", "vendido", "cobrado", "agendas_reag", "calificadas_reag", "calificadas_jessik_reag"] as const)
+    for (const k of ["t1", "t2", "t3", "nicho", "spend", "impressions", "clicks", "link_clicks", "landing_page_views", "meta_schedules", "agendas", "calificadas", "calificadas_jessik", "asistencias", "ofertas", "cierres", "vendido", "cobrado", "agendas_reag", "calificadas_reag", "calificadas_jessik_reag"] as const)
       (z[k] as number) += Number(r[k]) || 0;
   return z;
 }
 
-export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadKey: number }) {
+export function Ads({ from, to, reloadKey, o }: { from: string; to: string; reloadKey: number; o: DatosOferta | null }) {
   const [level, setLevel] = useState<Level>("ad");
   const [rows, setRows] = useState<ReportRow[]>([]);
   const [sync, setSync] = useState<SyncRow[]>([]);
@@ -99,12 +104,14 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
       rpcReintento("sync_status"),
       rpcReintento("cierres", { p_from: from, p_to: to }),
       rpcReintento("ads_show_rate", { p_from: from, p_to: to }),
-    ]).then(([r, s, c, sr]) => {
+      rpcReintento<{ entity_id: string; t1: number; t2: number; t3: number }[]>("report_tiers", { p_from: from, p_to: to, p_level: level }),
+    ]).then(([r, s, c, sr, ti]) => {
       if (!alive) return;
-      const e = r.error ?? s.error ?? c.error;
+      const e = r.error ?? s.error ?? c.error ?? ti.error;
+      const tm = new Map((ti.data ?? []).map((x) => [x.entity_id, x]));
       setShow((sr.data as typeof show) ?? null);
       if (e) setErr(e.message);
-      setRows(((r.data ?? []) as ReportRow[]).map((x) => ({ ...x, spend: Number(x.spend), vendido: Number(x.vendido), cobrado: Number(x.cobrado) })));
+      setRows(((r.data ?? []) as ReportRow[]).map((x) => ({ ...x, t1: Number(tm.get(x.entity_id)?.t1 ?? 0), t2: Number(tm.get(x.entity_id)?.t2 ?? 0), t3: Number(tm.get(x.entity_id)?.t3 ?? 0), nicho: Number(tm.get(x.entity_id)?.t1 ?? 0) + Number(tm.get(x.entity_id)?.t2 ?? 0) + Number(tm.get(x.entity_id)?.t3 ?? 0), spend: Number(x.spend), vendido: Number(x.vendido), cobrado: Number(x.cobrado) })));
       setSync((s.data ?? []) as SyncRow[]);
       setCierres(((c.data ?? []) as CierreRow[]).map((x) => ({ ...x, vendido: Number(x.vendido), cobrado: Number(x.cobrado) })));
       setLoading(false);
@@ -141,6 +148,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
   const kpis: [string, string, string?][] = [
     ["Inversión", money(total.spend)],
     ["Agendas", num(total.agendas), `${money(costPer(total.spend, total.agendas))} c/u${split(total.agendas, agReag)}`],
+    ["Agendas del nicho", num(total.nicho ?? 0), `${money(costPer(total.spend, total.nicho ?? 0))} cada una · T1 ${num(total.t1 ?? 0)} · T2 ${num(total.t2 ?? 0)} · T3 ${num(total.t3 ?? 0)}`],
     ["Agendas calificadas", num(calif(total)), `${money(costPer(total.spend, calif(total)))} por agenda calificada · ${pct(ratio(calif(total), total.agendas), 0)} de las agendas${calReag > 0 ? ` · ${num(calReag)} volvieron tras 2 semanas` : ""}`],
     ["Asistencias", num(total.asistencias), show
       ? `Show rate ${pct(ratio(show.asistencias, show.pasadas), 0)} · ${num(show.asistencias)} de ${num(show.pasadas)} llamadas que ya pasaron · ${num(show.por_venir)} por venir`
@@ -155,7 +163,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
     <div className="ads-scroll">
       {err && <p className="error">Error: {err}</p>}
 
-      <section className="kpis" aria-busy={loading}>
+      <section className="kpis ads-kpis" aria-busy={loading}>
         {kpis.map(([label, value, sub]) => (
           <div key={label} className="kpi">
             <div className="kpi-label">{label}</div>
@@ -166,7 +174,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
       </section>
 
       {/* 04-12-2026: barra de meta del mes (Proyecciones), se actualiza con el botón Actualizar */}
-      <MetaAdsMes reloadKey={reloadKey} />
+      <MetaAdsMes reloadKey={reloadKey} o={o} />
 
       {/* 01-11-2026: la lista de agendas calificadas reemplaza los gráficos de inversión/agendas por día */}
       <button className="link desplegable" onClick={() => setVerAgendas(!verAgendas)}>{verAgendas ? "▾" : "▸"} Lista de agendas calificadas</button>
@@ -235,7 +243,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
                     </div>
                   </td>
                   {COLS.map((c) => (
-                    <td key={c.key}>{c.fmt(c.get(r))}</td>
+                    <td key={c.key}>{(c.celda?.(r) ?? c.fmt(c.get(r)))}</td>
                   ))}
                 </tr>
               ))}
@@ -252,7 +260,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
                 <tr>
                   <td className="name">Total</td>
                   {COLS.map((c) => (
-                    <td key={c.key}>{c.fmt(c.get(total))}</td>
+                    <td key={c.key}>{(c.celda?.(total) ?? c.fmt(c.get(total)))}</td>
                   ))}
                 </tr>
               </tfoot>

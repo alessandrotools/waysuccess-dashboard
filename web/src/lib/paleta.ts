@@ -3,12 +3,13 @@
 // Fondo siempre oscuro. Los únicos colores que se repiten entre pestañas son los de estado (rojo/ámbar/verde).
 import { createContext, useContext } from "react";
 
-export type TabId = "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "tendencias" | "ciclo" | "cobranza" | "clientes" | "numeros" | "graficos" | "hoy" | "ads" | "organico" | "centro";
+export type TabId = "oferta" | "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "tendencias" | "ciclo" | "cobranza" | "clientes" | "numeros" | "graficos" | "hoy" | "ads" | "organico" | "centro";
 
 // Color base de cada pestaña: 13 tonos claramente distintos, legibles sobre fondo oscuro
 export const BASE: Record<TabId, string> = {
   diario: "#EAB308", // ámbar (28-12)
   resumen: "#3B82F6", // azul
+  oferta: "#14B8A6", // verde azulado (30-12)
   equipo: "#8B5CF6", // violeta
   seguimientos: "#F97316", // naranja
   metas: "#84CC16", // verde (lima)

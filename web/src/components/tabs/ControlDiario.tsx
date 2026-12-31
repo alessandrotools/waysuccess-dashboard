@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { rpcReintento } from "../../lib/supabase";
 import { addDays, iso } from "../../lib/format";
-import { ChipProd, Kpi, Panel, Seg, Tabla, dec, ghlContacto, money, num, pct } from "../ui";
-import { Candidatos, FormAgenda, FormLlamada, META, Mes, MiCorreccion, PorOrigen, Revisar, UnoAUno, useGestion } from "./Gestion";
+import { PLAN, agendasAds, parteDelMes, type DatosOferta } from "../../lib/oferta";
+import { TierDe, Kpi, Panel, Seg, Tabla, dec, ghlContacto, money, num, pct } from "../ui";
+import { Candidatos, FormAgenda, FormLlamada, META, MiCorreccion, PorOrigen, Revisar, UnoAUno, useGestion } from "./Gestion";
 import { ClosersDatos, Seguimientos } from "./ClosersDatos";
 import { Grabaciones, type DatosGrabaciones } from "./Grabaciones";
 import { FichaProtocolo, Protocolos, medir } from "./Protocolos";
@@ -44,10 +45,10 @@ const Frac = ({ a, b, meta }: { a: number; b: number; meta?: number }) => {
   return <span className={meta != null && v != null ? (v >= meta ? "cd-ok" : "cd-mal") : ""}>{b ? <>{pct(v)} <span className="muted">{a}/{b}</span></> : "—"}</span>;
 };
 
-type Vista = "dia" | "grabaciones" | "closers" | "seguimientos" | "protocolos" | "revisar" | "uno" | "mes" | "origen" | "candidatos";
-const VISTAS: [Vista, string][] = [["dia", "El día"], ["grabaciones", "Grabaciones"], ["closers", "Closers y datos"], ["seguimientos", "Seguimientos"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["mes", "El mes"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
+type Vista = "dia" | "grabaciones" | "closers" | "seguimientos" | "protocolos" | "revisar" | "uno" | "origen" | "candidatos";
+const VISTAS: [Vista, string][] = [["dia", "El día"], ["grabaciones", "Grabaciones"], ["closers", "Closers y datos"], ["seguimientos", "Seguimientos"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
 
-export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
+export function ControlDiario({ reloadKey: rk, o, alCargar }: { reloadKey: number; o: DatosOferta | null; alCargar: () => void }) {
   const [vista, setVista] = useState<Vista>(() => { const v = new URLSearchParams(location.search).get("vista"); return VISTAS.find(([k]) => k === v)?.[0] ?? "dia"; });
   const [n, setN] = useState(0);
   const [carga, setCarga] = useState<Llamada | null>(null);
@@ -85,7 +86,7 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
     return () => { vivo = false; };
   }, [dia, reloadKey]);
   const { g, recargar: rg } = useGestion(dia, reloadKey);
-  const recargar = useCallback(() => { setN((x) => x + 1); rg(); }, [rg]);
+  const recargar = useCallback(() => { setN((x) => x + 1); rg(); alCargar(); }, [rg, alCargar]);
   const manager = d?.rol === "manager", setter = d?.rol === "setter";
 
   const de = (t: Tramo["tramo"], c: string) => d?.tramos.find((x) => x.tramo === t && x.clave === c) ?? { tramo: t, clave: c, ...VACIO };
@@ -99,7 +100,12 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
   const hojaVieja = d ? !d.sync_hoja || +new Date(d.ahora) - +new Date(d.sync_hoja) > 36e5 * 24 : false;
 
   // Qué se rompió, en el orden en que se ataca: primero si el dato es confiable; después, la cadena de punta a punta.
-  const metricas = useMemo(() => (d ? medir(d, g, dia) : []), [d, g, dia]);
+  // Agendas del nicho en el mes contra el plan (metas_mes). Enero sube por semana, no parejo.
+  const nicho = useMemo(() => {
+    const m = o?.metas.find((x) => x.mes.slice(0, 7) === dia.slice(0, 7)) ?? null;
+    return { van: agendasAds(o, `${dia.slice(0, 8)}01`, dia), meta: m?.agendas ?? null, toca: m ? Math.floor(m.agendas * parteDelMes(dia.slice(0, 7), +dia.slice(8))) : null };
+  }, [o, dia]);
+  const metricas = useMemo(() => (d ? medir(d, g, dia, nicho) : []), [d, g, dia, nicho]);
   const roto = metricas.filter((x) => x.estado === "mal"), faltan = metricas.filter((x) => x.estado === "falta" || x.estado === "ver");
   const cerrarProt = useCallback(() => setProt(null), []);
 
@@ -113,13 +119,13 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
         <button className="btn-filtros" onClick={() => mover(1)} disabled={esHoy} aria-label="Día siguiente">›</button>
         {!esHoy && <button className="link" onClick={() => setDia(hoyChile())}>Ir a hoy</button>}
         <input type="date" value={dia} min="2026-10-15" max={hoyChile()} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Elegir día" />
-        <span className="muted">{cargando ? "Cargando…" : `Hora de Chile · DFY y JessiK · GHL al ${diaHora(d?.sync_ghl ?? null)}`}</span>
+        <span className="muted">{cargando ? "Cargando…" : `Hora de Chile · GHL al ${diaHora(d?.sync_ghl ?? null)}`}</span>
       </div>
       {err && <p className="error">Error: {err}</p>}
       {manager && <Seg label="Vista" className="seg-grande" value={vista} onChange={setVista} options={VISTAS} />}
       {!d ? (!cargando && !err && <div className="vacio">Sin acceso a esta sección.</div>)
         : manager && vista !== "dia" ? (vista === "grabaciones" ? <Grabaciones dia={dia} reloadKey={reloadKey} /> : vista === "closers" ? <ClosersDatos reloadKey={reloadKey} abrirDia={(x) => { setDia(x); setVista("dia"); }} /> : vista === "seguimientos" ? <Seguimientos reloadKey={reloadKey} /> : vista === "protocolos" ? <Protocolos metricas={metricas} abrir={setProt} /> : vista === "origen" ? <PorOrigen dia={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
-          : vista === "revisar" ? <Revisar g={g} recargar={recargar} /> : vista === "uno" ? <UnoAUno d={d} g={g} dia={dia} recargar={recargar} /> : vista === "mes" ? <Mes d={d} g={g} dia={dia} /> : <Candidatos g={g} recargar={recargar} />)
+          : vista === "revisar" ? <Revisar g={g} recargar={recargar} /> : vista === "uno" ? <UnoAUno d={d} g={g} dia={dia} recargar={recargar} /> : <Candidatos g={g} recargar={recargar} />)
         : <>
         {!manager && g && <MiCorreccion g={g} />}
         {!setter && <div className="kpis6">
@@ -142,10 +148,11 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
             { k: "h", label: "Hora", align: "l", get: (x) => hora(x.inicio) },
             { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} /> },
             { k: "c", label: "Closer", align: "l", get: (x) => x.closer },
-            { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} /> },
+            { k: "p", label: "Tier", align: "l", get: (x) => <TierDe id={x.contact_id} /> },
             { k: "i", label: "Factura", get: (x) => (x.ingresos ?? "—").replace(/\/Mes|USD/gi, "").trim() },
             { k: "r", label: "Resultado", get: (x) => <span className={RES[x.resultado][1]}>{x.cerro ? "Compró" : RES[x.resultado][0]}</span> },
             { k: "o", label: "Oferta", get: (x) => (x.resultado !== "asistio" ? "—" : x.oferta == null ? <span className="cd-falta">Sin cargar</span> : x.oferta ? "Sí" : <span className="cd-mal">No</span>) },
+            { k: "pl", label: "Plan ofrecido", get: (x) => { if (x.resultado !== "asistio" || !x.oferta) return "—"; const p = o?.cargas.find((c) => c.id === x.id)?.plan; return p ? PLAN[p] : <span className="cd-falta">Sin cargar</span>; } },
             { k: "mp", label: "Min. del precio", get: (x) => (x.resultado !== "asistio" ? "—" : x.minuto_precio ?? <span className="cd-falta">—</span>) },
             { k: "pp", label: "Pidió el pago", get: (x) => (x.resultado !== "asistio" ? "—" : x.pidio_pago == null ? <span className="cd-falta">Sin cargar</span> : x.pidio_pago ? "Sí" : <span className="cd-mal">No</span>) },
             { k: "ob", label: "Objeción", align: "l", cls: () => "cd-obj", get: (x) => x.objecion ?? (x.resultado === "asistio" && !x.cerro ? <span className="cd-falta">Sin cargar</span> : "—") },
@@ -183,7 +190,7 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
               { k: "f", label: "Llamada", align: "l", get: (x) => diaHora(x.inicio) },
               { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} /> },
               { k: "c", label: "Closer", align: "l", get: (x) => x.closer },
-              { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} /> },
+              { k: "p", label: "Tier", align: "l", get: (x) => <TierDe id={x.contact_id} /> },
               { k: "q", label: "Falta", get: (x) => <span className={x.falta === "Resultado" ? "cd-falta" : "cd-mal"}>{x.falta}</span> },
             ]} />
           </Panel>
@@ -193,7 +200,7 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
           <Tabla rows={d.agendas} porPagina={15} onRow={manager || setter ? setAgenda : undefined} vacio="Sin agendas calificadas nuevas" cols={[
             { k: "h", label: "Entró", align: "l", get: (x) => hora(x.creada) },
             { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} /> },
-            { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} /> },
+            { k: "p", label: "Tier", align: "l", get: (x) => <TierDe id={x.contact_id} /> },
             { k: "l", label: "Llamada", get: (x) => (x.cancelada ? <span className="cd-mal">Cancelada</span> : diaHora(x.llamada)) },
             { k: "c", label: "Closer", get: (x) => x.closer },
             { k: "m", label: "Primer contacto", get: (x) => (x.minutos == null ? <span className="muted">Sin registro</span> : <span className={x.minutos <= META.minutos ? "cd-ok" : "cd-mal"}>{dec(Number(x.minutos), 0)} min</span>) },
@@ -202,7 +209,7 @@ export function ControlDiario({ reloadKey: rk }: { reloadKey: number }) {
             { k: "t", label: "Nota para el closer", align: "l", cls: () => "cd-obj", get: (x) => x.nota ?? "—" },
           ]} />
         </Panel>
-        {carga && <FormLlamada x={carga} onClose={() => setCarga(null)} alGuardar={recargar} />}
+        {carga && <FormLlamada x={carga} plan={o?.cargas.find((c) => c.id === carga.id)?.plan ?? null} onClose={() => setCarga(null)} alGuardar={recargar} />}
         {agenda && <FormAgenda x={agenda} onClose={() => setAgenda(null)} alGuardar={recargar} />}
       </>}
       {prot && d && <FichaProtocolo clave={prot} m={metricas.find((x) => x.clave === prot)} onClose={cerrarProt} />}

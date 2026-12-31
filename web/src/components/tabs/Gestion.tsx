@@ -2,11 +2,12 @@
 // Escribe solo por la RPC com_guardar (cada rol, lo suyo). No escribe en GHL.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { rpcReintento, supabase } from "../../lib/supabase";
-import { ChipProd, Kpi, Panel, Seg, Tabla, dec, money, num, pct } from "../ui";
+import { PLAN, TIERS, useTier, type Plan } from "../../lib/oferta";
+import { Panel, Seg, Tabla, TierDe, num, pct } from "../ui";
 import type { Agenda, Datos, Llamada, Tramo } from "./ControlDiario";
 
 export const EQUIPO = ["Luca", "Carlos", "Natalia"];
-export const META = { asistencia: 0.7, oferta: 0.9, cierre: 0.15, minutos: 5, alarma: 10 }; // playbook final 28-12
+export const META = { asistencia: 0.65, oferta: 0.9, cierre: 0.15, minutos: 5, alarma: 10 }; // plan de enero 30-12
 const TZ = "America/Santiago";
 export const MOMENTOS = ["Agenda clara y promesa de tiempo", "Preguntó quién decide", "Tres situaciones y «¿Por qué?»", "Sus números y su CPM", "Instagram y visitas de 30 días en vivo", "Caso parecido, mostrado",
   "«¿Vendes más o vendes lo mismo?»", "Su parte antes del precio y garantía", "Nota de 8, precio y silencio", "Pago o próxima fecha en voz alta"];
@@ -64,23 +65,28 @@ function Cajon({ titulo, sub, onClose, onSave, children }: { titulo: string; sub
 }
 
 // ───────── Closer: los datos de cada llamada ─────────
-export function FormLlamada({ x, onClose, alGuardar }: { x: Llamada; onClose: () => void; alGuardar: () => void }) {
+export function FormLlamada({ x, plan, onClose, alGuardar }: { x: Llamada; plan: Plan | null; onClose: () => void; alGuardar: () => void }) {
   const [f, setF] = useState({
     vino: x.vino_cargado ?? (["asistio", "no_vino", "reprogramada"].includes(x.resultado) ? x.resultado : ""), minuto: x.minuto_precio?.toString() ?? "", oferta: x.oferta_cargada ?? x.oferta, pidio: x.pidio_pago,
-    objecion: x.objecion_cargada ?? "", frase: x.frase ?? "", proxima: x.proxima_cargada ?? "", cobrado: x.cobrado?.toString() ?? "", grabacion: x.grabacion ?? "",
+    objecion: x.objecion_cargada ?? "", frase: x.frase ?? "", proxima: x.proxima_cargada ?? "", cobrado: x.cobrado?.toString() ?? "", grabacion: x.grabacion ?? "", plan: (plan ?? "") as Plan | "",
   });
+  const tier = useTier()(x.contact_id), toca = TIERS[tier]?.plan;
   const vino = f.vino === "asistio";
   return (
-    <Cajon titulo={x.nombre || "Llamada"} sub={`${x.closer} · ${fh(x.inicio)} · ${x.producto}`} onClose={onClose} onSave={async () => {
+    <Cajon titulo={x.nombre || "Llamada"} sub={`${x.closer} · ${fh(x.inicio)} · ${tier}${toca ? `, le toca ${PLAN[toca]}` : ""}`} onClose={onClose} onSave={async () => {
       if (!f.vino) return "Marcá si vino o no.";
       const e = await guardar("llamada", { cita_id: x.id, vino: f.vino, minuto_precio: vino ? numero(f.minuto) : null, oferta: vino ? f.oferta : null, pidio_pago: vino ? f.pidio : null, objecion: vino ? f.objecion : null, frase: vino ? f.frase : null,
         proxima: f.proxima || null, cobrado: vino ? numero(f.cobrado) : null, grabacion: vino ? f.grabacion.trim() : null });
-      if (!e) alGuardar();
-      return e;
+      if (e) return e;
+      const p = await supabase.rpc("com_guardar_plan", { p_cita: x.id, p_plan: vino && f.oferta ? f.plan : "" });
+      if (p.error) return p.error.message;
+      alGuardar();
+      return null;
     }}>
       <Campo t="¿Vino?" ancho><Seg label="Vino" value={f.vino} onChange={(v) => setF({ ...f, vino: v })} options={[["asistio", "Vino"], ["no_vino", "No vino"], ["reprogramada", "Reprogramó"]] as const} /></Campo>
       {vino && <>
         <Campo t="¿Recibió la oferta?"><SiNo label="Oferta" v={f.oferta} set={(v) => setF({ ...f, oferta: v })} /></Campo>
+        {f.oferta && <Campo t="¿Qué plan le ofreciste?"><Seg label="Plan" value={f.plan} onChange={(v) => setF({ ...f, plan: v })} options={[["22500", PLAN["22500"]], ["10000", PLAN["10000"]], ["otro", "Otro"]] as const} /></Campo>}
         <Campo t="Minuto en que dijiste el precio"><input inputMode="numeric" value={f.minuto} onChange={(e) => setF({ ...f, minuto: e.target.value })} placeholder="Ej.: 32" /></Campo>
         <Campo t="¿Pediste el pago en la llamada?"><SiNo label="Pago" v={f.pidio} set={(v) => setF({ ...f, pidio: v })} /></Campo>
         <Campo t="Cobrado en US$"><input inputMode="numeric" value={f.cobrado} onChange={(e) => setF({ ...f, cobrado: e.target.value })} placeholder="0 si no pagó" /></Campo>
@@ -170,7 +176,7 @@ export function Revisar({ g, recargar }: { g: DatosGestion; recargar: () => void
     <Panel titulo={`Llamadas para revisar · ${vinieron.length}`} extra={<span className="muted">Las que asistieron en 14 días. Tocá una para ponerle puntaje.</span>}>
       <Tabla rows={vinieron} porPagina={15} onRow={setAbre} buscar={(x) => `${x.nombre} ${x.closer}`} vacio="Sin llamadas" cols={[
         { k: "f", label: "Llamada", align: "l", get: (x) => fh(x.inicio) }, { k: "n", label: "Lead", align: "l", get: (x) => x.nombre }, { k: "c", label: "Closer", align: "l", get: (x) => x.closer },
-        { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} /> }, { k: "r", label: "Resultado", get: (x) => (x.cerro ? <span className="cd-ok">Compró</span> : x.oferta ? "Con oferta" : x.oferta === false ? <span className="cd-mal">Sin oferta</span> : "—") },
+        { k: "p", label: "Tier", get: (x) => <TierDe id={x.contact_id} /> }, { k: "r", label: "Resultado", get: (x) => (x.cerro ? <span className="cd-ok">Compró</span> : x.oferta ? "Con oferta" : x.oferta === false ? <span className="cd-mal">Sin oferta</span> : "—") },
         { k: "o", label: "Objeción", align: "l", cls: () => "cd-obj", get: (x) => x.objecion ?? "—" }, { k: "g", label: "Grabación", get: (x) => (x.grabacion ? <a href={x.grabacion} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Abrir</a> : <span className="cd-falta">Falta</span>) },
         { k: "s", label: "Puntaje", get: (x) => { const y = rev(x.id); return y ? pct(puntaje(y.momentos)) : <span className="link">Revisar</span>; } },
       ]} />
@@ -242,49 +248,6 @@ function Ficha({ p, d, g, dia, recargar }: { p: string; d: Datos; g: DatosGestio
   </>;
 }
 
-// ───────── El mes contra la meta (DFY) ─────────
-export function Mes({ d, g, dia }: { d: Datos; g: DatosGestion; dia: string }) {
-  const m = g.metas;
-  if (!m) return <div className="vacio">Sin metas cargadas.</div>;
-  const T = { ...cero, ...(d.tramos.find((x) => x.tramo === "mes" && x.clave === "Total") ?? {}) };
-  const v = d.ventas_mes.reduce((a, x) => ({ n: a.n + x.n, vendido: a.vendido + Number(x.vendido), cobrado: a.cobrado + Number(x.cobrado) }), { n: 0, vendido: 0, cobrado: 0 });
-  const as = r(T.asistio, T.asistio + T.no_vino), of = r(T.oferta, T.asistio - T.oferta_sin_dato), ci = r(v.n, T.asistio);
-  const [y, mm, dd] = dia.split("-").map(Number), dias = new Date(y, mm, 0).getDate(), parte = dd / dias;
-  const esMes = m.mes.slice(0, 7) === dia.slice(0, 7);
-  const nec = m.clientes / (m.agendas * m.asistencia);
-  const nombre = new Date(`${dia}T12:00:00`).toLocaleDateString("es", { month: "long" });
-  const fila = (t: string, real: string, plan: string, ok: boolean | null, lee: string) => ({ t, real, plan, ok, lee });
-  const filas = [
-    fila("Agendas DFY", num(d.agendas_mes), num(m.agendas), d.agendas_mes >= m.agendas * parte, `A esta altura del mes tocan ${num(m.agendas * parte)}`),
-    fila("Asistencia", as == null ? "—" : `${pct(as)} (${T.asistio}/${T.asistio + T.no_vino})`, pct(m.asistencia), as == null ? null : as >= m.asistencia, T.sin_resultado ? `${T.sin_resultado} llamadas sin resultado` : "Todo cargado"),
-    fila("Oferta", of == null ? "—" : `${pct(of)} (${T.oferta}/${T.asistio - T.oferta_sin_dato})`, pct(m.oferta), of == null ? null : of >= m.oferta, "Sobre los que asistieron"),
-    fila("Cierre sobre asistencias", ci == null ? "—" : `${pct(ci)} (${v.n}/${T.asistio})`, `${pct(m.cierre_min)} mínimo, ${pct(m.cierre_plan)} plan`, ci == null ? null : ci >= m.cierre_min, `Para llegar a ${m.clientes} hace falta ${dec(nec * 100)}%`),
-    fila("Clientes DFY", num(v.n), num(m.clientes), v.n >= m.clientes * parte, `A esta altura del mes tocan ${dec(m.clientes * parte)}`),
-    fila("Vendido", money(v.vendido), money(m.meta_usd), v.vendido >= m.meta_usd * parte, `Cobrado ${money(v.cobrado)}`),
-  ];
-  const cl = d.tramos.filter((x) => x.tramo === "mes" && x.clave !== "Total").sort((a, b) => b.citas - a.citas);
-  const con = (a: number | null, c: number | null) => (a == null || c == null ? "—" : dec(m.agendas * a * c));
-  return <>
-    <div className="kpis6 cg-k4">
-      <Kpi label="Clientes DFY del mes" value={`${v.n} de ${m.clientes}`} sub={`Vendido ${money(v.vendido)} de ${money(m.meta_usd)}`} />
-      <Kpi label="Con los números de hoy" value={con(as, ci)} sub={`clientes con ${m.agendas} agendas`} tone={as != null && ci != null && m.agendas * as * ci < m.clientes ? "alerta" : ""} />
-      <Kpi label="Con el mínimo" value={con(m.asistencia, m.cierre_min)} sub={`${pct(m.asistencia)} asiste y ${pct(m.cierre_min)} cierra`} />
-      <Kpi label="Con el plan" value={con(m.asistencia, m.cierre_plan)} sub={`${pct(m.asistencia)} asiste y ${pct(m.cierre_plan)} cierra`} />
-    </div>
-    <Panel titulo={`${nombre[0].toUpperCase()}${nombre.slice(1)} contra la meta`} extra={<span className="muted">Solo DFY{esMes ? "" : " · se compara con la meta de enero"}</span>}>
-      <Tabla rows={filas} cols={[
-        { k: "t", label: "Dato", align: "l", get: (x) => x.t }, { k: "r", label: "Real", get: (x) => <span className={x.ok == null ? "" : x.ok ? "cd-ok" : "cd-mal"}>{x.real}</span> }, { k: "p", label: "Meta", get: (x) => x.plan }, { k: "l", label: "Lectura", align: "l", get: (x) => <span className="muted">{x.lee}</span> },
-      ]} />
-    </Panel>
-    <Panel titulo="Por closer en el mes" extra={<span className="muted">DFY · para comparar entre sí, esperar a 20 asistencias de cada uno</span>}>
-      <Tabla rows={cl} cols={[
-        { k: "c", label: "Closer", align: "l", get: (x) => x.clave }, { k: "l", label: "Llamadas", get: (x) => num(x.citas) }, { k: "a", label: "Asistencia", get: (x) => pct(r(x.asistio, x.asistio + x.no_vino)) }, { k: "o", label: "Oferta", get: (x) => pct(r(x.oferta, x.asistio - x.oferta_sin_dato)) },
-        { k: "v", label: "Clientes", get: (x) => num(d.ventas_mes.find((y) => y.closer === x.clave)?.n ?? 0) }, { k: "b", label: "Cobrado", get: (x) => money(Number(d.ventas_mes.find((y) => y.closer === x.clave)?.cobrado ?? 0)) }, { k: "f", label: "Sin próxima fecha", get: (x) => num(x.sin_fecha) },
-      ]} />
-    </Panel>
-  </>;
-}
-
 // ───────── Qué trae cada anuncio a la llamada ─────────
 interface Origen { fuente: string; anuncio: string; llamadas: number; asistio: number; no_vino: number; oferta: number; oferta_sin_dato: number; cierres: number; dfy: number; objeciones: { o: string; n: number }[] | null }
 export function PorOrigen({ dia, reloadKey }: { dia: string; reloadKey: number }) {
@@ -297,7 +260,7 @@ export function PorOrigen({ dia, reloadKey }: { dia: string; reloadKey: number }
   const obj = Object.entries(rows.flatMap((x) => x.objeciones ?? []).reduce<Record<string, number>>((a, x) => ({ ...a, [nom(x.o)]: (a[nom(x.o)] ?? 0) + x.n }), {})).map(([o, n]) => ({ o, n })).sort((a, b) => b.n - a.n);
   const fuentes = ["Ads", "Orgánico y otros"].map((f) => ({ fuente: f, anuncio: f, objeciones: null, ...suma(rows.filter((x) => x.fuente === f)) }));
   const cols = (t: string) => [
-    { k: "a", label: t, align: "l" as const, get: (x: Origen) => x.anuncio }, { k: "l", label: "Llamadas", get: (x: Origen) => num(x.llamadas) }, { k: "d", label: "De DFY", get: (x: Origen) => num(x.dfy) },
+    { k: "a", label: t, align: "l" as const, get: (x: Origen) => x.anuncio }, { k: "l", label: "Llamadas", get: (x: Origen) => num(x.llamadas) },
     { k: "s", label: "Asistencia", get: (x: Origen) => <>{pct(r(x.asistio, x.asistio + x.no_vino))} <span className="muted">{x.asistio}/{x.asistio + x.no_vino}</span></> }, { k: "o", label: "Oferta", get: (x: Origen) => <>{pct(r(x.oferta, x.asistio - x.oferta_sin_dato))} <span className="muted">{x.oferta}/{x.asistio - x.oferta_sin_dato}</span></> },
     { k: "c", label: "Ventas", get: (x: Origen) => (x.cierres ? <span className="cd-ok">{x.cierres}</span> : "0") },
   ];

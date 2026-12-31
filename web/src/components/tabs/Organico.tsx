@@ -27,7 +27,7 @@ interface ColDef { key: string; label: string; title?: string; get: (r: Fila) =>
 const dec1 = (n: number | null) => (n == null ? "—" : Number.isInteger(n) ? num(n) : n.toFixed(1).replace(".", ","));
 const COLS: ColDef[] = [
   { key: "contactos", label: "Contactos", title: "Personas que entraron a GHL desde esta pieza en el período", get: (r) => r.contactos, fmt: dec1 },
-  { key: "agendas", label: "Agendas", title: "Agendas calificadas (DFY o JessiK) con fecha en el período — misma regla que el Resumen", get: (r) => r.agendas, fmt: dec1 },
+  { key: "agendas", label: "Agendas", title: "Agendas calificadas con fecha en el período — misma regla que el Resumen", get: (r) => r.agendas, fmt: dec1 },
   { key: "asistencias", label: "Asistencias", title: "Primera asistencia de la persona en el período — misma regla que el Resumen", get: (r) => r.asistencias, fmt: dec1 },
   { key: "calificadas", label: "Asist. calificadas", title: "Asistencias que el closer marcó calificadas", get: (r) => r.calificadas, fmt: dec1 },
   { key: "pcal", label: "% calif.", get: (r) => ratio(r.calificadas, r.asistencias), fmt: (n) => pct(n, 0) },
@@ -128,7 +128,7 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
   const kpis: [string, string, string?][] = [
     ["Cobrado orgánico", money(t.cash), `${num(t.ventas)} cierres${mejor ? ` · la que más cobró: ${nombrePieza(mejor.pieza)}` : ""}`],
     ["Contactos nuevos", num(t.contactos), `${pct(ratio(t.sinPieza, t.contactos), 0)} sin pieza identificada (${num(t.sinPieza)})`],
-    ["Agendas", num(t.agendas), "Calificadas (DFY o JessiK), igual que el Resumen"],
+    ["Agendas", num(t.agendas), "Calificadas, igual que el Resumen"],
     ["Asistencias", num(t.asistencias), `${pct(ratio(t.asistencias, t.agendas), 0)} de asistencia`],
     ["Asistencias calificadas", num(t.calificadas), `${pct(ratio(t.calificadas, t.asistencias), 0)} de las asistencias`],
     ["% Cierre", pct(ratio(t.ventas, t.asistencias), 0), `${num(t.ventas)} cierres de ${num(t.asistencias)} asistencias`],

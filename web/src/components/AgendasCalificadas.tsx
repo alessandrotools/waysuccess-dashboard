@@ -4,6 +4,9 @@
 // "Agendas" de Orgánico), con la columna Pieza y el selector Calificadas / Todas.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { rpcReintento } from "../lib/supabase";
+import { TierDe } from "./ui";
+import { useTier } from "../lib/oferta";
+import { esNicho } from "../lib/metricas";
 
 interface Row {
   contact_id: string;
@@ -38,7 +41,7 @@ const fecha = (s: string | null) =>
 const COLS: Col[] = [
   ["Agendó", (r) => fecha(r.agendada_at)],
   ["Nombre", (r) => r.nombre ?? "—", "name"],
-  ["Tipo", (r) => r.tipo],
+  ["Tier", (r) => r.tipo],
   ["Llamada", (r) => fecha(r.llamada_at)],
   ["Email", (r) => r.email ?? "—"],
   ["Nicho", (r) => r.nicho ?? "—"],
@@ -51,7 +54,6 @@ const COLS: Col[] = [
   ["Zona horaria", (r) => r.timezone ?? "—"],
 ];
 
-const TIPO_CLS: Record<string, string> = { DFY: "t-dfy", JessiK: "t-jessik", "No calificada": "t-nocal" };
 
 interface Props {
   from: string;
@@ -72,6 +74,7 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [todas, setTodas] = useState(false);
+  const tierDe = useTier();
 
   useEffect(() => {
     let alive = true;
@@ -105,12 +108,11 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
 
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? rows.filter((r) => cols.some(([, get]) => get(r).toLowerCase().includes(t))) : rows;
-  }, [rows, q, cols]);
+    return t ? rows.filter((r) => cols.some(([, get]) => get(r).toLowerCase().includes(t)) || tierDe(r.contact_id).toLowerCase() === t) : rows;
+  }, [rows, q, cols, tierDe]);
 
-  const dfy = rows.filter((r) => r.tipo === "DFY").length;
-  const jessik = rows.filter((r) => r.tipo === "JessiK").length;
-  const nocal = rows.length - dfy - jessik;
+  const nicho = rows.filter((r) => r.tipo !== "No calificada" && esNicho(tierDe(r.contact_id))).length;
+  const nocal = rows.filter((r) => r.tipo === "No calificada").length;
   const reagendas = rows.filter((r) => r.reagenda).length;
 
   return (
@@ -119,7 +121,7 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
         <div className="agendas-title">
           <span className="chart-title">{org && todas ? "Agendas orgánicas" : org ? "Agendas calificadas orgánicas" : "Agendas calificadas"}</span>
           <span className="count-pill">{rows.length}</span>
-          <span className="muted small">{dfy} DFY · {jessik} JessiK{org && todas ? ` · ${nocal} no calificadas` : ""}{!org && reagendas ? ` · ${reagendas} volvieron tras 2 semanas` : ""}</span>
+          <span className="muted small">{nicho} del nicho{org && todas ? ` · ${nocal} no calificadas` : ""}{!org && reagendas ? ` · ${reagendas} volvieron tras 2 semanas` : ""}</span>
         </div>
         <div className="agendas-ctrl">
           {org && (
@@ -142,7 +144,7 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
               <tr key={`${r.contact_id}-${r.agendada_at}`}>
                 {cols.map(([l, get, cls]) => (
                   <td key={l} className={cls} title={cls === "long" ? get(r) : undefined}>
-                    {l === "Tipo" ? <span className={`tipo ${TIPO_CLS[r.tipo] ?? ""}`}>{r.tipo}</span>
+                    {l === "Tier" ? (r.tipo === "No calificada" ? <span className="tipo t-nocal">No calificada</span> : <TierDe id={r.contact_id} />)
                       : l === "Reagenda" ? (r.reagenda ? <span className="tipo t-reagenda">Reagenda</span> : "—")
                       : l === "Agendó desde" && (r.pieza_ultima ?? r.pieza) && celdaPieza ? celdaPieza((r.pieza_ultima ?? r.pieza)!)
                       : l === "Primer toque" && r.pieza && celdaPieza ? celdaPieza(r.pieza)

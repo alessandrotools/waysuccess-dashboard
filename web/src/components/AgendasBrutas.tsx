@@ -5,6 +5,7 @@
 // RPC public.agendas_brutas(p_from, p_to). Mismo rango y reloadKey que el dashboard. Orgánico excluido (tiene su propia tabla).
 import { useEffect, useMemo, useState } from "react";
 import { rpcReintento } from "../lib/supabase";
+import { TierDe } from "./ui";
 
 interface Row {
   contact_id: string;
@@ -35,7 +36,7 @@ const fecha = (s: string | null) =>
 const COLS: Col[] = [
   ["Agendó", (r) => fecha(r.agendada_at)],
   ["Nombre", (r) => r.nombre ?? "—", "name"],
-  ["Tipo", (r) => r.tipo],
+  ["Tier", (r) => r.tipo],
   ["Reagenda", (r) => (r.reagenda ? "Reagenda" : "—")],
   ["Motivo", (r) => r.motivo ?? "—", "long"],
   ["Estado", (r) => r.estado ?? "—"],
@@ -48,7 +49,6 @@ const COLS: Col[] = [
   ["utm_content", (r) => r.utm_content ?? "—"],
 ];
 
-const TIPO_CLS: Record<string, string> = { DFY: "t-dfy", JessiK: "t-jessik", "No calificada": "t-nocal" };
 
 export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: string; reloadKey: number }) {
   const [rows, setRows] = useState<Row[]>([]);
@@ -109,7 +109,7 @@ export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: strin
               <tr key={`${r.contact_id}-${r.agendada_at}`}>
                 {COLS.map(([l, get, cls]) => (
                   <td key={l} className={cls} title={cls === "long" ? get(r) : undefined}>
-                    {l === "Tipo" ? <span className={`tipo ${TIPO_CLS[r.tipo] ?? ""}`}>{r.tipo}</span>
+                    {l === "Tier" ? (r.tipo === "No calificada" ? <span className="tipo t-nocal">No calificada</span> : <TierDe id={r.contact_id} />)
                       : l === "Reagenda" ? (r.reagenda ? <span className="tipo t-reagenda">Reagenda</span> : "—")
                       : l === "Email" && r.email ? <a href={`mailto:${r.email}`}>{r.email}</a>
                       : get(r)}

@@ -47,6 +47,8 @@ export interface ReportRow {
   agendas_reag?: number;
   calificadas_reag?: number;
   calificadas_jessik_reag?: number;
+  /** 30-12: agendas por tier (rpc report_tiers). nicho = T1 + T2 + T3 */
+  t1?: number; t2?: number; t3?: number; nicho?: number;
 }
 
 export interface DailyRow {

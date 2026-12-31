@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { rpcReintento } from "../../lib/supabase";
 import { addDays, iso } from "../../lib/format";
-import { ChipProd, Kpi, Panel, Seg, Tabla, fecha, ghlContacto, money, num, pct } from "../ui";
+import { ORDEN, useTier } from "../../lib/oferta";
+import { TierDe, Kpi, Panel, Seg, Tabla, fecha, ghlContacto, money, num, pct } from "../ui";
 
 interface Persona {
   p: string; contact_id: string | null; nombre: string; dia: string; citas: number; closer: string; closer_crm: string | null; closer_planilla: string | null; producto: string | null; fuente: string | null;
@@ -70,7 +71,8 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
   const [hasta, setHasta] = useState(hoyChile);
   const [closer, setCloser] = useState("");
   const [fuente, setFuente] = useState("Ads"); // Ads por defecto: el dashboard se lee sin orgánico
-  const [producto, setProducto] = useState("");
+  const [tier, setTier] = useState("");
+  const tierDe = useTier();
   const [nicho, setNicho] = useState("");
   const [prob, setProb] = useState("");
   const [d, setD] = useState<Datos | null>(null);
@@ -84,7 +86,7 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
     return () => { vivo = false; };
   }, [from, to, reloadKey]);
 
-  const pasa = (x: { fuente: string | null; producto: string | null }) => (!fuente || x.fuente === fuente || (x.fuente == null && fuente === "Ads")) && (!producto || x.producto === producto);
+  const pasa = (x: { fuente: string | null; contact_id: string | null }) => (!fuente || x.fuente === fuente || (x.fuente == null && fuente === "Ads")) && (!tier || tierDe(x.contact_id) === tier);
   const base = (d?.personas ?? []).filter((x) => pasa(x) && (!nicho || x.nicho === nicho));
   const ventasBase = nicho ? [] : (d?.ventas ?? []).filter(pasa);
   const mios = base.filter((x) => !closer || x.closer === closer);
@@ -123,7 +125,7 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
         {per === "otro" && <><input type="date" aria-label="Desde" value={desde} max={hoyChile()} onChange={(e) => e.target.value && setDesde(e.target.value)} /><input type="date" aria-label="Hasta" value={hasta} max={hoyChile()} onChange={(e) => e.target.value && setHasta(e.target.value)} /></>}
         <Lista label="Closer" value={closer} onChange={setCloser} opciones={unicos((d?.personas ?? []).map((x) => x.closer))} todos="Todos" />
         <Lista label="Origen" value={fuente} onChange={setFuente} opciones={unicos((d?.personas ?? []).map((x) => x.fuente))} todos="Todos" />
-        <Lista label="Producto" value={producto} onChange={setProducto} opciones={unicos((d?.personas ?? []).map((x) => x.producto))} todos="Todos" />
+        <Lista label="Tier" value={tier} onChange={setTier} opciones={ORDEN} todos="Todos" />
         <Lista label="Nicho" value={nicho} onChange={setNicho} opciones={unicos((d?.personas ?? []).map((x) => x.nicho))} todos="Todos" />
       </div>
       {err && <p className="error">Error: {err}</p>}
@@ -161,7 +163,7 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
             { k: "d", label: "Día", align: "l", get: (x) => fecha(x.dia) },
             { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} />, csv: (x) => x.nombre },
             { k: "c", label: "Closer", align: "l", get: (x) => x.closer },
-            { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} />, csv: (x) => x.producto },
+            { k: "p", label: "Tier", get: (x) => <TierDe id={x.contact_id} />, csv: (x) => tierDe(x.contact_id) },
             { k: "r", label: "Resultado", get: (x) => <span className={RES[x.resultado][1]}>{RES[x.resultado][0]}</span>, csv: (x) => RES[x.resultado][0] },
             { k: "o", label: "Oferta CRM", get: (x) => (x.vino ? (x.oferta ? "Sí" : "No") : "—") },
             { k: "h", label: "Oferta planilla", get: (x) => (x.h_oferta == null ? "—" : x.h_oferta ? "Sí" : "No") },
@@ -188,6 +190,7 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
 }
 
 export function Seguimientos({ reloadKey }: { reloadKey: number }) {
+  const tierDe = useTier();
   const [d, setD] = useState<{ hoy: string; filas: Seguimiento[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -251,7 +254,7 @@ export function Seguimientos({ reloadKey }: { reloadKey: number }) {
           { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} />, csv: (x) => x.nombre },
           { k: "c", label: "Closer", align: "l", get: (x) => x.closer },
           { k: "g", label: "Fase", align: "l", get: (x) => GRUPO[x.grupo] },
-          { k: "p", label: "Producto", get: (x) => <ChipProd p={x.producto} />, csv: (x) => x.producto },
+          { k: "p", label: "Tier", get: (x) => <TierDe id={x.contact_id} />, csv: (x) => tierDe(x.contact_id) },
           { k: "o", label: "Le ofertaron", get: (x) => (x.oferta ? "Sí" : "No figura") },
           { k: "u", label: "Última llamada", get: (x) => fecha(x.ultima) },
           { k: "d", label: "Días sin moverse", get: (x) => (x.dias == null ? "—" : num(x.dias)) },

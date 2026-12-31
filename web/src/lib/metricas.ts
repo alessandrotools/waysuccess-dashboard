@@ -4,7 +4,7 @@
 
 // ───────────────────────── Configuración ([A CONFIRMAR] = valor por defecto, cambiar acá) ─────────────────────────
 export const FECHA_INICIO_DATOS = "2026-10-01"; // regla 7: nada anterior a esta fecha
-export const COMISION = 0.03; // 3% de lo cobrado, DFY y JessiK (confirmado por Luca)
+export const COMISION = 0.03; // 3% de lo cobrado (confirmado por Luca)
 export const COMISION_INCLUYE_SEGUIMIENTO = false; // [A CONFIRMAR] el Tracker no la incluye (US$270 = 3% de US$9.000)
 export const EXCLUIR_OUTLIERS_POR_DEFECTO = true; // [A CONFIRMAR] Llamada → pago: excluir > 30 días
 export const OUTLIER_DIAS = 30;
@@ -15,7 +15,7 @@ export const ETAPA_CORTA: Record<string, string> = {
 };
 // ───────────────────────── Tipos de los datos crudos ─────────────────────────
 export type Producto = "DFY" | "JessiK" | "Sin definir";
-export interface Llamada { id: string; persona: string; contact_id: string | null; fecha: string; inicio: string | null; status: string; closer: string | null; producto: Producto; asistio: boolean; calificada: boolean; oferta: boolean; fuente: string | null; tier: string | null; en_vivo: boolean }
+export interface Llamada { id: string; persona: string; contact_id: string | null; fecha: string; inicio: string | null; status: string; closer: string | null; producto: Producto; asistio: boolean; calificada: boolean; oferta: boolean; fuente: string | null; tier: string | null; en_vivo: boolean; carga?: import("./oferta").Carga }
 export interface Opp {
   id: string; persona: string; contact_id: string | null; nombre: string | null; telefono: string | null; email: string | null;
   etapa: string; status: string; valor: number; producto: Producto; closer: string | null; setter: string | null; calificacion: string | null;
@@ -79,10 +79,12 @@ export function semanas(from: string, to: string): { ini: string; fin: string; l
 export interface Filtros { producto: "Todos" | "DFY" | "JessiK"; closer: string; tier: string; fuente: string }
 export const FILTROS_VACIOS: Filtros = { producto: "Todos", closer: "Todos", tier: "Todos", fuente: "Todas" };
 type ConDims = { producto?: Producto | string | null; closer?: string | null; tier?: string | null; fuente?: string | null };
+/** Tier 1, 2 o 3 = nicho (30-12). T4 y Fuera = otro rubro. */
+export const esNicho = (t: string | null | undefined) => !!t && /^T[123]$/.test(t);
 export function pasa(r: ConDims, f: Filtros, sin: Partial<Record<keyof Filtros, true>> = {}) {
   if (!sin.producto && f.producto !== "Todos" && r.producto !== f.producto) return false;
   if (!sin.closer && f.closer !== "Todos" && r.closer !== f.closer) return false;
-  if (!sin.tier && f.tier !== "Todos" && (r.tier ?? "") !== f.tier) return false;
+  if (!sin.tier && f.tier !== "Todos" && (f.tier === "Nicho" ? !esNicho(r.tier) : (r.tier ?? "") !== f.tier)) return false;
   if (!sin.fuente && f.fuente !== "Todas" && (r.fuente ?? "") !== f.fuente) return false;
   return true;
 }
@@ -177,8 +179,9 @@ export function bloque(d: DashDatos, f: Filtros, from: string, to: string, sin: 
     agendas_por_venir: ag.length - agPasadas.length,
     llamadas: ls.filter((l) => enRango(l.primeraLlamada, from, to)).length,
     asistencias: ls.filter((l) => enRango(l.primeraAsistencia, from, to)).length,
-    asistencias_calificadas: ls.filter((l) => l.asistCalificada && enRango(l.primeraAsistencia, from, to)).length,
-    ofertas: ls.filter((l) => enRango(l.primeraOferta, from, to)).length,
+    asistencias_calificadas: ls.filter((l) => esNicho(l.tier) && enRango(l.primeraAsistencia, from, to)).length,
+    // 30-12: oferta = de los que asistieron en el período, cuántos la recibieron (antes iba por la fecha de la oferta y podía no coincidir con la asistencia)
+    ofertas: ls.filter((l) => !!l.primeraOferta && enRango(l.primeraAsistencia, from, to)).length,
     cierres: won.length - seg.length,
     cierres_seguimiento: seg.length,
     cierres_totales: won.length,
@@ -209,8 +212,8 @@ export const FILAS_RESUMEN: { label: string; kind: Kind; get: (b: Bloque) => num
   { label: "Agendas por ocurrir", kind: "n", get: (b) => b.agendas_por_venir },
   { label: "Asistencias", kind: "n", get: (b) => b.asistencias },
   { label: "% Asistencia", kind: "p", get: (b) => tasa(b.asistencias, b.agendas_sesion_pasada) },
-  { label: "Asistencias calificadas", kind: "n", get: (b) => b.asistencias_calificadas },
-  { label: "% Asistencias calificadas", kind: "p", get: (b) => tasa(b.asistencias_calificadas, b.asistencias) },
+  { label: "Asistencias del nicho", kind: "n", get: (b) => b.asistencias_calificadas },
+  { label: "% del nicho", kind: "p", get: (b) => tasa(b.asistencias_calificadas, b.asistencias) },
   { label: "Ofertas", kind: "n", get: (b) => b.ofertas },
   { label: "% Ofertas", kind: "p", get: (b) => tasa(b.ofertas, b.asistencias) },
   { label: "Cierres", kind: "n", get: (b) => b.cierres },
@@ -248,7 +251,7 @@ export function opcionesFiltros(d: DashDatos) {
   const orden = ["Luca", "Jenny", "Mileces", "Ale"];
   const lista = [...closers].filter((c) => d.equipo.some((e) => e.nombre === c && e.activo) || orden.includes(c))
     .sort((a, b) => (orden.indexOf(a) + 1 || 99) - (orden.indexOf(b) + 1 || 99));
-  return { closers: lista, tiers: ["S", "A", "B", "C"], fuentes: [...FUENTES] };
+  return { closers: lista, tiers: ["Nicho", "T1", "T2", "T3", "T4", "Fuera"], fuentes: [...FUENTES] };
 }
 
 // ───────────────────────── Equipo · Closers ─────────────────────────
@@ -283,7 +286,7 @@ export function closers(d: DashDatos, f: Filtros, from: string, to: string) {
       return { closer: c, ...b, comision_txt: `${(COMISION * 100).toFixed(0)}%`, meta_cierres: meta, pct_meta: meta ? b.cierres_totales / meta : null,
         seguimientos_abiertos: abiertos.filter((o) => o.closer === c && pasa(o, f, { closer: true })).length };
     })
-    .filter((r) => r.llamadas + r.asistencias + r.cierres_totales + r.seguimientos_abiertos > 0);
+    .filter((r) => r.llamadas + r.asistencias + r.cierres_totales > 0);
 }
 
 // ───────────────────────── Seguimientos ─────────────────────────
@@ -307,8 +310,8 @@ export function seguimientos(d: DashDatos, f: Filtros): FilaSeg[] {
 }
 // Top objeciones de los leads de la tabla (28-11: del pipeline). Sale del motivo de la oportunidad en GHL
 // (Motivo de pérdida · Motivo de no venta - Seguimiento Caliente · Razón de Seguimiento General). Cuenta LEADS con ese motivo.
-export function topObjeciones(d: DashDatos, personas: Set<string>, producto: "Todos" | "DFY" | "JessiK") {
-  const filas = d.opps.filter((o) => personas.has(o.persona) && o.status !== "won" && !!o.motivo?.trim() && (producto === "Todos" || o.producto === producto));
+export function topObjeciones(d: DashDatos, personas: Set<string>) {
+  const filas = d.opps.filter((o) => personas.has(o.persona) && o.status !== "won" && !!o.motivo?.trim());
   const porLead = new Map<string, Set<string>>();
   for (const o of filas) { const s = porLead.get(o.persona) ?? new Set(); s.add(o.motivo!.trim()); porLead.set(o.persona, s); }
   const conteo = new Map<string, number>();
