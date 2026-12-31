@@ -3,7 +3,7 @@
 // Los únicos colores que se repiten entre pestañas son los de estado (rojo/ámbar/verde).
 import { createContext, useContext } from "react";
 
-export type TabId = "oferta" | "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "tendencias" | "ciclo" | "cobranza" | "clientes" | "numeros" | "graficos" | "hoy" | "ads" | "organico" | "centro";
+export type TabId = "funnel" | "oferta" | "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "tendencias" | "ciclo" | "cobranza" | "clientes" | "numeros" | "graficos" | "hoy" | "ads" | "organico" | "centro";
 
 // 30-12: se terminó el color por pestaña. Todas usan el mismo petróleo; el color queda para rojo, ámbar y verde.
 const PETROLEO = "#1d5b70";

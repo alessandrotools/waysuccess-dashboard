@@ -13,6 +13,7 @@ import { Seguimientos } from "./components/tabs/Seguimientos";
 import { Metas } from "./components/tabs/Metas";
 import { Cobranza } from "./components/tabs/Cobranza";
 import { Ads } from "./components/tabs/Ads";
+import { Funnel } from "./components/tabs/Funnel";
 import { ControlDiario } from "./components/tabs/ControlDiario";
 import { Organico } from "./components/tabs/Organico";
 import { CentroComercial } from "./components/CentroComercial";
@@ -85,9 +86,9 @@ function rangeFor(p: Preset): [string, string] {
 
 // ───────── Pestañas ─────────
 // 16-11 (dueño): fuera Tendencias, Ciclo, Clientes, Números, Gráficos y Hoy (Hoy ya es un filtro de período)
-type Tab = "oferta" | "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
+type Tab = "funnel" | "oferta" | "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
 const TABS: [Tab, string][] = [
-  ["resumen", "Inicio"], ["oferta", "Oferta"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Anuncios"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
+  ["resumen", "Inicio"], ["oferta", "Oferta"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Anuncios"], ["funnel", "Funnel"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
 ];
 const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Control diario tiene su propio selector de día
 
@@ -156,7 +157,7 @@ export function Dashboard({ email }: { email: string }) {
   // Closer: solo sus números (Equipo filtrado a él) + sus seguimientos y cobranza. Laura (finanzas): lo operativo,
   // hasta que Rod lo monte en su project tracker.
   const PORROL: Record<string, Tab[]> = {
-    owner: vistaTotal ? ["resumen", "oferta", "diario", "equipo", "ads", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
+    owner: vistaTotal ? ["resumen", "oferta", "diario", "equipo", "ads", "funnel", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
     closer: ["diario", "equipo", "seguimientos", "cobranza"],
     finanzas: ["diario", "equipo", "seguimientos", "metas", "cobranza"],
   };
@@ -195,6 +196,7 @@ export function Dashboard({ email }: { email: string }) {
     const ini = act?.inicio ?? (await supabase.rpc("refresh_now")).data as string | null;
     if (ini) {
       const tope = Date.now() + 120_000;
+      let metaVista = false;
       while (Date.now() < tope) {
         await new Promise((r) => setTimeout(r, 1500));
         const { data } = await supabase.rpc("refresh_estado", { p_inicio: ini });
@@ -202,6 +204,7 @@ export function Dashboard({ email }: { email: string }) {
         const paso = (x?: { ok: boolean | null; at: string | null } | null): Paso => (x?.at ? (x.ok ? "✓" : "✗") : "…");
         const p = { ghl: paso(e.ghl), meta: paso(e.meta), calc: (e.calculo_at ? (e.calculo_error ? "✗" : "✓") : "…") as Paso };
         setProg(p);
+        if (p.meta === "✓" && p.calc === "…" && !metaVista) { metaVista = true; setReloadKey((k) => k + 1); } // la inversión se ve apenas llega, sin esperar a GHL
         if (e.ultima) setUltimaAct(e.ultima);
         if (p.calc !== "…" && p.meta !== "…") break;
       }
@@ -252,8 +255,8 @@ export function Dashboard({ email }: { email: string }) {
               <input type="date" aria-label="Hasta" value={to} min={FECHA_INICIO_DATOS} onChange={(e) => { const v = e.target.value; if (v >= FECHA_INICIO_DATOS) setRange([from > v ? v : from, v]); }} />
             </span>}
           </>}
-          {/* Comercial tiene sus propios filtros en cada vista */}
-          {tab !== "diario" && <span className="fl-grupo">
+          {/* Comercial tiene sus propios filtros en cada vista; en Funnel la visita todavía no tiene closer ni tier */}
+          {tab !== "diario" && tab !== "funnel" && <span className="fl-grupo">
             {!d?.closer_fijo && <select className={`fl ${f.closer !== "Todos" ? "on" : ""}`} aria-label="Closer" value={f.closer === "Todos" ? "" : f.closer} onChange={(e) => setF({ ...f, closer: e.target.value })}><option value="" disabled hidden>Closer</option><option value="Todos">Todos</option>{opts.closers.map((c) => <option key={c}>{c}</option>)}</select>}
             <select className={`fl ${f.tier !== "Todos" ? "on" : ""}`} aria-label="Tier" value={f.tier === "Todos" ? "" : f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}><option value="" disabled hidden>Tier</option><option value="Todos">Todos</option>{opts.tiers.map((t) => <option key={t} value={t}>{TIER_TXT[t] ?? t}</option>)}</select>
             <select className={`fl ${f.fuente !== "Todas" ? "on" : ""}`} aria-label="Fuente" value={f.fuente === "Todas" ? "" : f.fuente} onChange={(e) => setF({ ...f, fuente: e.target.value })}><option value="" disabled hidden>Fuente</option><option value="Todas">Todas</option>{opts.fuentes.map((x) => <option key={x}>{x}</option>)}</select>
@@ -274,6 +277,7 @@ export function Dashboard({ email }: { email: string }) {
           : tab === "centro" ? <CentroComercial isOwner={esOwner} reloadKey={reloadKey} />
           : tab === "diario" ? <ControlDiario reloadKey={reloadKey} o={oferta} datos={d} alCargar={() => setReloadKey((k) => k + 1)} />
           : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} o={oferta} />
+          : tab === "funnel" && esOwner ? <Funnel from={from} to={to} reloadKey={reloadKey} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />
           : !props ? <div className="vacio">Cargando datos…</div>
           : tab === "resumen" ? <Resumen {...props} o={oferta} reloadKey={reloadKey} actualizar={refresh} actualizando={refreshing} foto={ultimaAct} />
