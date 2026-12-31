@@ -163,6 +163,12 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 .kpi-group-title { color: var(--text) !important; font-size: 18px !important; font-weight: 700; font-stretch: 85%; text-transform: none !important; letter-spacing: 0 !important; margin: 4px 0 10px; }
 .aviso-recup { background: none !important; border: 0 !important; padding: 0 !important; color: var(--muted); }
 .drawer.cp h3 { color: var(--text); font-size: 15px; font-weight: 700; }
+.fl { appearance: none; -webkit-appearance: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text); height: 36px; padding: 0 30px 0 12px; border: 1px solid var(--axis); border-radius: 8px; cursor: pointer; max-width: 210px; text-overflow: ellipsis; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%230d1b20' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center / 10px; }
+.fl:hover { border-color: var(--text); }
+.fl.on { background-color: var(--text); color: #fff; border-color: var(--text); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E"); }
+.fl option, .fl optgroup { color: #0d1b20; background: #fff; }
+.fl-grupo, .fl-fechas { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; } .fl-grupo { margin-left: auto; }
+.fl-fechas input { font: inherit; font-size: 13.5px; height: 36px; padding: 0 10px; border: 1px solid var(--axis); border-radius: 8px; background: #fff; color: var(--text); color-scheme: light; }
 .metas { list-style: none; margin: 0; padding: 0; }
 .metas li { --c: var(--text); display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(0, 2.2fr) 82px minmax(190px, 1.3fr); gap: 4px 20px; align-items: center; padding: 13px 0; border-top: 1px solid var(--border); }
 .metas li:first-child { border-top: 0; padding-top: 4px; }
@@ -177,6 +183,7 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 @media (max-width: 900px) {
   .app { display: block; padding-bottom: 66px; }
   .menu { position: static; height: auto; padding: 12px 14px 4px; display: block; }
+  .barra-2 > .seg { flex: 1 1 100%; } .barra-2 > .seg button { flex: 1; padding: 8px 4px; } .barra-2 > .fl { flex: 1 1 100%; max-width: none; } .fl { height: 40px; } .fl-grupo { margin: 0; width: 100%; flex-wrap: nowrap; } .fl-grupo .fl { flex: 1 1 0; min-width: 0; font-size: 13px; padding: 0 24px 0 10px; background-position: right 9px center; } .fl-grupo .link { flex: none; padding: 0 2px; } .fl-fechas { width: 100%; flex-wrap: nowrap; } .fl-fechas input { flex: 1; min-width: 0; }
   .metas li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; } .metas .m-b { grid-column: 1 / -1; grid-row: 2; } .metas .m-f { grid-column: 1 / -1; }
   .menu .marca { padding: 2px 0; display: inline-block; } .logo { width: 92px; }
   .menu .cuenta { display: inline-flex; float: right; gap: 12px; padding: 0; } .menu .cuenta span { display: none; }

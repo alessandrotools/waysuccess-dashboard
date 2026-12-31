@@ -4,7 +4,6 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase, rpcReintento } from "./lib/supabase";
 import { iso, addDays } from "./lib/format";
 import { FECHA_INICIO_DATOS, FILTROS_VACIOS, opcionesFiltros, type DashDatos, type Filtros } from "./lib/metricas";
-import { Seg } from "./components/ui";
 import { BASE, PaletaContext, escala, varsPestana } from "./lib/paleta";
 import { TierContext, aplicar, type DatosOferta } from "./lib/oferta";
 import { Oferta } from "./components/tabs/Oferta";
@@ -63,11 +62,14 @@ function Login() {
 }
 
 // ───────── Período ─────────
-type Preset = "today" | "yesterday" | "7" | "14" | "30" | "month" | "lastmonth" | "all" | "custom";
-// Atajos dentro de "Personalizado" (14-11: en la barra solo quedan Hoy · Ayer · Personalizado)
-const ATAJOS: [Preset, string][] = [["7", "7 días"], ["14", "14 días"], ["30", "30 días"], ["month", "Este mes"], ["lastmonth", "Mes pasado"], ["all", "Oct + Nov"]];
-const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-const etiquetaPeriodo = (p: Preset, from: string, to: string) => ATAJOS.find(([k]) => k === p)?.[1] ?? `${dm(from)} – ${dm(to)}`;
+type Preset = "today" | "yesterday" | "7" | "14" | "30" | "month" | "all" | "custom" | `20${number}-${number}`; // 2026-11 = ese mes entero
+// 30-12 (Agustín): los de siempre, a un toque; los meses por su nombre y lo demás en la lista de al lado
+const RAPIDOS: [Preset, string][] = [["today", "Hoy"], ["yesterday", "Ayer"], ["7", "7 días"], ["month", "Este mes"]];
+const OTROS: [Preset, string][] = [["14", "Últimos 14 días"], ["30", "Últimos 30 días"], ["all", "Todo desde octubre de 2026"]];
+const esMes = (p: string): p is `20${number}-${number}` => /^20\d\d-(0[1-9]|1[0-2])$/.test(p) && p >= FECHA_INICIO_DATOS.slice(0, 7) && p < iso(new Date()).slice(0, 7);
+const mesesAnteriores = () => { const t = new Date(), xs: Preset[] = []; for (let k = 1; ; k++) { const m = iso(new Date(t.getFullYear(), t.getMonth() - k, 1)).slice(0, 7); if (!esMes(m)) return xs; xs.push(m); } };
+const nombreMes = (ym: string) => { const x = new Date(`${ym}-15T12:00:00`).toLocaleDateString("es", { month: "long" }); return `${x[0].toUpperCase()}${x.slice(1)}${ym.slice(0, 4) === String(new Date().getFullYear()) ? "" : ` ${ym.slice(0, 4)}`}`; };
+const TIER_TXT: Record<string, string> = { Nicho: "Nicho (T1 a T3)", T1: "T1: nicho, 50k o más", T2: "T2: nicho, 20k a 50k", T3: "T3: nicho, hasta 20k", T4: "T4: otro rubro, 50k o más", Fuera: "Fuera de tiers" };
 const clamp = (d: string) => (d < FECHA_INICIO_DATOS ? FECHA_INICIO_DATOS : d);
 function rangeFor(p: Preset): [string, string] {
   const t = new Date();
@@ -75,9 +77,9 @@ function rangeFor(p: Preset): [string, string] {
     case "today": return [iso(t), iso(t)];
     case "yesterday": return [iso(addDays(t, -1)), iso(addDays(t, -1))];
     case "month": return [clamp(iso(new Date(t.getFullYear(), t.getMonth(), 1))), iso(t)];
-    case "lastmonth": return [clamp(iso(new Date(t.getFullYear(), t.getMonth() - 1, 1))), iso(new Date(t.getFullYear(), t.getMonth(), 0))];
     case "all": return [FECHA_INICIO_DATOS, iso(t)]; // Histórico = desde el 01/10/2026
-    default: return [clamp(iso(addDays(t, -(Number(p) - 1)))), iso(t)];
+    case "7": case "14": case "30": return [clamp(iso(addDays(t, -(Number(p) - 1)))), iso(t)];
+    default: return [clamp(`${p}-01`), iso(new Date(+p.slice(0, 4), +p.slice(5, 7), 0))];
   }
 }
 
@@ -92,7 +94,8 @@ const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Control diario tiene su prop
 // ───────── Estado en la URL (filtros, pestaña y período se comparten con el enlace) ─────────
 function leerURL() {
   const q = new URLSearchParams(location.search);
-  const pq = q.get("p") as Preset, preset: Preset = pq === "today" || pq === "yesterday" || pq === "custom" || ATAJOS.some(([k]) => k === pq) ? pq : "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
+  const pq0 = q.get("p") ?? "", pq = (pq0 === "lastmonth" ? mesesAnteriores()[0] ?? "month" : pq0) as Preset;
+  const preset: Preset = pq === "custom" || esMes(pq) || [...RAPIDOS, ...OTROS].some(([k]) => k === pq) ? pq : "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
   const [f0, t0] = rangeFor(preset === "custom" ? "today" : preset);
   const viejo: Record<string, Tab> = { comercial: "resumen" };
   const tabQ = q.get("tab") ?? "";
@@ -120,10 +123,6 @@ export function Dashboard({ email }: { email: string }) {
   const [refreshing, setRefreshing] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const versionNueva = useVersionNueva();
-  const [panel, setPanel] = useState<null | "periodo" | "filtros">(null);
-  const [borrador, setBorrador] = useState<[string, string]>([from, to]);
-  useEffect(() => { if (panel === "periodo") setBorrador([from, to]); }, [panel]); // eslint-disable-line react-hooks/exhaustive-deps
-  const personalizado = preset !== "today" && preset !== "yesterday";
 
   // Datos crudos (una sola foto para todas las pestañas)
   useEffect(() => {
@@ -213,13 +212,7 @@ export function Dashboard({ email }: { email: string }) {
   }, []);
 
   const opts = d ? opcionesFiltros(d) : { closers: [], tiers: ["Nicho", "T1", "T2", "T3", "T4", "Fuera"], fuentes: ["Ads", "Orgánico", "Referidos", "Afiliados"] };
-  // Filtros activos → contador del botón y chips con ✕
-  const activos = ([
-    !d?.closer_fijo && f.closer !== "Todos" ? { k: "closer" as const, label: `Closer: ${f.closer}`, vacio: "Todos" } : null,
-    f.tier !== "Todos" ? { k: "tier" as const, label: `Tier: ${f.tier}`, vacio: "Todos" } : null,
-    f.fuente !== "Todas" ? { k: "fuente" as const, label: `Fuente: ${f.fuente}`, vacio: "Todas" } : null,
-  ] as ({ k: keyof Filtros; label: string; vacio: string } | null)[]).filter((x) => x != null);
-  const nActivos = activos.length;
+  const hayFiltros = (!d?.closer_fijo && f.closer !== "Todos") || f.tier !== "Todos" || f.fuente !== "Todas";
   const fechaHora = (x: string) => new Date(x).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   const ultima = d?.sync?.ghl ? new Date(d.sync.ghl).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
   const props = d ? { d, f: fEf, from, to } : null;
@@ -243,56 +236,29 @@ export function Dashboard({ email }: { email: string }) {
       <div className="lienzo">
       <header>
         <div className="barra-2">
-          {!SIN_PERIODO.includes(tab) && (
-            <span className="ancla">
-              <span className="seg" role="tablist" aria-label="Período">
-                <button role="tab" aria-selected={preset === "today"} className={preset === "today" ? "on" : ""} onClick={() => { setPreset("today"); setPanel(null); }}>Hoy</button>
-                <button role="tab" aria-selected={preset === "yesterday"} className={preset === "yesterday" ? "on" : ""} onClick={() => { setPreset("yesterday"); setPanel(null); }}>Ayer</button>
-                <button role="tab" aria-selected={personalizado} className={personalizado ? "on" : ""} onClick={() => setPanel(panel === "periodo" ? null : "periodo")}>
-                  {personalizado ? etiquetaPeriodo(preset, from, to) : "Personalizado"} ▾
-                </button>
-              </span>
-              {panel === "periodo" && (
-                <div className="popover" role="dialog" aria-label="Elegir período">
-                  <div className="atajos">
-                    {ATAJOS.map(([p, l]) => <button key={p} className={preset === p ? "on" : ""} onClick={() => { setPreset(p); setPanel(null); }}>{l}</button>)}
-                  </div>
-                  <div className="rango">
-                    <label>Desde<input type="date" value={borrador[0]} min={FECHA_INICIO_DATOS} max={borrador[1]} onChange={(e) => setBorrador([e.target.value, borrador[1]])} /></label>
-                    <label>Hasta<input type="date" value={borrador[1]} min={borrador[0]} onChange={(e) => setBorrador([borrador[0], e.target.value])} /></label>
-                  </div>
-                  <div className="pop-acciones">
-                    <button className="link" onClick={() => setPanel(null)}>Cancelar</button>
-                    <button className="primary" onClick={() => { setPreset("custom"); setRange([clamp(borrador[0]), borrador[1] < borrador[0] ? borrador[0] : borrador[1]]); setPanel(null); }}>Aplicar</button>
-                  </div>
-                </div>
-              )}
+          {!SIN_PERIODO.includes(tab) && <>
+            <span className="seg" role="group" aria-label="Período">
+              {RAPIDOS.map(([p, l]) => <button key={p} aria-pressed={preset === p} className={preset === p ? "on" : ""} onClick={() => setPreset(p)}>{l}</button>)}
             </span>
-          )}
-          {/* Comercial tiene sus propios filtros en cada vista: acá este botón no cambiaba nada */}
-          {tab !== "diario" && <span className="ancla">
-            <button className={`btn-filtros ${nActivos ? "on" : ""}`} onClick={() => setPanel(panel === "filtros" ? null : "filtros")}>
-              Filtros{nActivos ? ` · ${nActivos}` : ""} ▾
-            </button>
-            {panel === "filtros" && (
-              <div className="popover" role="dialog" aria-label="Filtros">
-                {!d?.closer_fijo && <div className="filtro-fila"><span>Closer</span><Seg label="Closer" value={f.closer} onChange={(v) => setF({ ...f, closer: v })} options={[["Todos", "Todos"], ...opts.closers.map((c) => [c, c] as const)] as const} /></div>}
-                <div className="filtro-fila"><span>Tier</span><Seg label="Tier" value={f.tier} onChange={(v) => setF({ ...f, tier: v })} options={[["Todos", "Todos"], ...opts.tiers.map((t) => [t, t] as const)] as const} /></div>
-                <div className="filtro-fila"><span>Fuente</span><Seg label="Fuente" value={f.fuente} onChange={(v) => setF({ ...f, fuente: v })} options={[["Todas", "Todas"], ...opts.fuentes.map((x) => [x, x] as const)] as const} /></div>
-                <div className="pop-acciones">
-                  <button className="link" onClick={() => { setF({ ...FILTROS_VACIOS, closer: d?.closer_fijo ?? "Todos" }); }}>Limpiar todo</button>
-                  <button className="primary" onClick={() => setPanel(null)}>Listo</button>
-                </div>
-              </div>
-            )}
+            <select className={`fl ${RAPIDOS.some(([p]) => p === preset) ? "" : "on"}`} aria-label="Otro período" value={RAPIDOS.some(([p]) => p === preset) ? "" : preset} onChange={(e) => setPreset(e.target.value as Preset)}>
+              <option value="" disabled hidden>Otro período</option>
+              <optgroup label="Meses">{mesesAnteriores().map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}</optgroup>
+              <optgroup label="Más">{OTROS.map(([p, l]) => <option key={p} value={p}>{l}</option>)}<option value="custom">Elegir fechas</option></optgroup>
+            </select>
+            {preset === "custom" && <span className="fl-fechas">
+              <input type="date" aria-label="Desde" value={from} min={FECHA_INICIO_DATOS} onChange={(e) => { const v = e.target.value; if (v >= FECHA_INICIO_DATOS) setRange([v, to < v ? v : to]); }} />
+              <span>a</span>
+              <input type="date" aria-label="Hasta" value={to} min={FECHA_INICIO_DATOS} onChange={(e) => { const v = e.target.value; if (v >= FECHA_INICIO_DATOS) setRange([from > v ? v : from, v]); }} />
+            </span>}
+          </>}
+          {/* Comercial tiene sus propios filtros en cada vista */}
+          {tab !== "diario" && <span className="fl-grupo">
+            {!d?.closer_fijo && <select className={`fl ${f.closer !== "Todos" ? "on" : ""}`} aria-label="Closer" value={f.closer === "Todos" ? "" : f.closer} onChange={(e) => setF({ ...f, closer: e.target.value })}><option value="" disabled hidden>Closer</option><option value="Todos">Todos</option>{opts.closers.map((c) => <option key={c}>{c}</option>)}</select>}
+            <select className={`fl ${f.tier !== "Todos" ? "on" : ""}`} aria-label="Tier" value={f.tier === "Todos" ? "" : f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}><option value="" disabled hidden>Tier</option><option value="Todos">Todos</option>{opts.tiers.map((t) => <option key={t} value={t}>{TIER_TXT[t] ?? t}</option>)}</select>
+            <select className={`fl ${f.fuente !== "Todas" ? "on" : ""}`} aria-label="Fuente" value={f.fuente === "Todas" ? "" : f.fuente} onChange={(e) => setF({ ...f, fuente: e.target.value })}><option value="" disabled hidden>Fuente</option><option value="Todas">Todas</option>{opts.fuentes.map((x) => <option key={x}>{x}</option>)}</select>
+            {hayFiltros && <button className="link" onClick={() => setF({ ...FILTROS_VACIOS, closer: d?.closer_fijo ?? "Todos" })}>Limpiar</button>}
           </span>}
-          {nActivos > 0 && (
-            <span className="chips">
-              {activos.map((a) => <span key={a.k} className="chip-filtro">{a.label}<button aria-label={`Quitar ${a.label}`} onClick={() => setF({ ...f, [a.k]: a.vacio })}>✕</button></span>)}
-            </span>
-          )}
         </div>
-        {panel && <div className="cerrar-pop" onClick={() => setPanel(null)} />}
       </header>
       {versionNueva && (
         <div className="aviso-version">
