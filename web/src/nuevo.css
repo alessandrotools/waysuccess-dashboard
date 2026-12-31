@@ -162,12 +162,22 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 .kpi-group .kpi { background: var(--surface) !important; }
 .kpi-group-title { color: var(--text) !important; font-size: 18px !important; font-weight: 700; font-stretch: 85%; text-transform: none !important; letter-spacing: 0 !important; margin: 4px 0 10px; }
 .aviso-recup { background: none !important; border: 0 !important; padding: 0 !important; color: var(--muted); }
+.drawer.cp h3 { color: var(--text); font-size: 15px; font-weight: 700; }
+.metas { list-style: none; margin: 0; padding: 0; }
+.metas li { --c: var(--text); display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(0, 2.2fr) 82px minmax(190px, 1.3fr); gap: 4px 20px; align-items: center; padding: 13px 0; border-top: 1px solid var(--border); }
+.metas li:first-child { border-top: 0; padding-top: 4px; }
+.metas .m-mal { --c: var(--rojo); } .metas .m-ok { --c: var(--verde); } .metas .m-ojo { --c: #9a6700; }
+.m-n b { display: block; font-size: 16px; font-weight: 700; } .m-n span { font-size: 14px; color: var(--text-2); } .m-n strong { color: var(--text); font-weight: 700; }
+.m-b { position: relative; height: 14px; border-radius: 4px; background: #dbe3e6; } .m-b i { display: block; height: 100%; border-radius: 4px; background: var(--c); } .m-b u { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--text); border-radius: 2px; }
+.m-p { font-size: 32px; line-height: 1; font-weight: 800; font-stretch: 70%; color: var(--c); text-align: right; }
+.m-f { font-size: 14px; color: var(--text-2); } .m-f .link { display: block; padding: 2px 0 0; font-size: 13.5px; }
 @media (prefers-reduced-motion: reduce) { .fi { transition: none; } }
 
 @media (max-width: 1180px) { .hoy-2 { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) {
   .app { display: block; padding-bottom: 66px; }
   .menu { position: static; height: auto; padding: 12px 14px 4px; display: block; }
+  .metas li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; } .metas .m-b { grid-column: 1 / -1; grid-row: 2; } .metas .m-f { grid-column: 1 / -1; }
   .menu .marca { padding: 2px 0; display: inline-block; } .logo { width: 92px; }
   .menu .cuenta { display: inline-flex; float: right; gap: 12px; padding: 0; } .menu .cuenta span { display: none; }
   .menu nav { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--axis); display: flex; overflow-x: auto; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); gap: 0; }

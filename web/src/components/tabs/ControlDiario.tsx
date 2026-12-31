@@ -8,6 +8,8 @@ import { TierDe, Kpi, Panel, Seg, Tabla, dec, ghlContacto, money, num, pct } fro
 import { Candidatos, FormAgenda, FormLlamada, META, MiCorreccion, PorOrigen, Revisar, UnoAUno, useGestion } from "./Gestion";
 import { ClosersDatos, Seguimientos } from "./ClosersDatos";
 import { Grabaciones, type DatosGrabaciones } from "./Grabaciones";
+import { MetasMes } from "./MetasMes";
+import type { DashDatos } from "../../lib/metricas";
 import { FichaProtocolo, Protocolos, medir } from "./Protocolos";
 
 export interface Tramo { tramo: "dia" | "sem" | "serie" | "sem_ant" | "mes"; clave: string; citas: number; asistio: number; no_vino: number; sin_resultado: number; por_venir: number; oferta: number; oferta_sin_dato: number; cierres: number; sin_fecha: number; pidio_pago: number; pago_sin_dato: number }
@@ -48,7 +50,7 @@ const Frac = ({ a, b, meta }: { a: number; b: number; meta?: number }) => {
 type Vista = "dia" | "grabaciones" | "closers" | "seguimientos" | "protocolos" | "revisar" | "uno" | "origen" | "candidatos";
 const VISTAS: [Vista, string][] = [["dia", "El día"], ["grabaciones", "Grabaciones"], ["closers", "Closers y datos"], ["seguimientos", "Seguimientos"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
 
-export function ControlDiario({ reloadKey: rk, o, alCargar }: { reloadKey: number; o: DatosOferta | null; alCargar: () => void }) {
+export function ControlDiario({ reloadKey: rk, o, datos, alCargar }: { reloadKey: number; o: DatosOferta | null; datos: DashDatos | null; alCargar: () => void }) {
   const [vista, setVista] = useState<Vista>(() => { const v = new URLSearchParams(location.search).get("vista"); return VISTAS.find(([k]) => k === v)?.[0] ?? "dia"; });
   const [n, setN] = useState(0);
   const [carga, setCarga] = useState<Llamada | null>(null);
@@ -109,6 +111,15 @@ export function ControlDiario({ reloadKey: rk, o, alCargar }: { reloadKey: numbe
   const roto = metricas.filter((x) => x.estado === "mal"), faltan = metricas.filter((x) => x.estado === "falta" || x.estado === "ver");
   const cerrarProt = useCallback(() => setProt(null), []);
 
+  const vendidoMeta = useMemo(() => (g?.metas ? { mes: g.metas.mes, usd: Number(g.metas.meta_usd) } : null), [g]);
+  const rompiendo = d && (
+    <Panel titulo="Qué se está rompiendo" extra={<span className="muted">Una por vez, empezando por la primera</span>}>
+      {roto.length ? <ol className="cd-roto">{roto.map((x) => <li key={x.clave}><div><b>{x.titulo}</b><span>{x.lee}{x.quien && ` ${x.quien}.`}</span></div><button className="btn-filtros" onClick={() => setProt(x.clave)}>Cómo levantarla</button></li>)}</ol> : <p className="nota">Todo dentro de meta.</p>}
+      {faltan.map((x) => <p className="cd-sindato" key={x.clave}><span><span className="cd-falta">{x.titulo}.</span> {x.lee}</span><button className="link" onClick={() => setProt(x.clave)}>Cómo levantarla</button></p>)}
+      {hojaVieja && dia < "2027-01-05" && <p className="nota">La planilla vieja quedó cortada el {diaHora(d.sync_hoja)}. Desde ahora cada llamada se carga acá, tocándola en «Llamada por llamada».</p>}
+    </Panel>
+  );
+
   const mover = (n: number) => setDia((x) => iso(addDays(new Date(`${x}T12:00:00`), n)));
   const esHoy = dia >= hoyChile();
   return (
@@ -124,7 +135,7 @@ export function ControlDiario({ reloadKey: rk, o, alCargar }: { reloadKey: numbe
       {err && <p className="error">Error: {err}</p>}
       {manager && <Seg label="Vista" className="seg-grande" value={vista} onChange={setVista} options={VISTAS} />}
       {!d ? (!cargando && !err && <div className="vacio">Sin acceso a esta sección.</div>)
-        : manager && vista !== "dia" ? (vista === "grabaciones" ? <Grabaciones dia={dia} reloadKey={reloadKey} /> : vista === "closers" ? <ClosersDatos reloadKey={reloadKey} abrirDia={(x) => { setDia(x); setVista("dia"); }} /> : vista === "seguimientos" ? <Seguimientos reloadKey={reloadKey} /> : vista === "protocolos" ? <Protocolos metricas={metricas} abrir={setProt} /> : vista === "origen" ? <PorOrigen dia={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
+        : manager && vista !== "dia" ? (vista === "grabaciones" ? <Grabaciones dia={dia} reloadKey={reloadKey} /> : vista === "closers" ? <ClosersDatos reloadKey={reloadKey} abrirDia={(x) => { setDia(x); setVista("dia"); }} /> : vista === "seguimientos" ? <Seguimientos reloadKey={reloadKey} /> : vista === "protocolos" ? <>{rompiendo}<Protocolos metricas={metricas} abrir={setProt} /></> : vista === "origen" ? <PorOrigen dia={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
           : vista === "revisar" ? <Revisar g={g} recargar={recargar} /> : vista === "uno" ? <UnoAUno d={d} g={g} dia={dia} recargar={recargar} /> : <Candidatos g={g} recargar={recargar} />)
         : <>
         {!manager && g && <MiCorreccion g={g} />}
@@ -137,11 +148,7 @@ export function ControlDiario({ reloadKey: rk, o, alCargar }: { reloadKey: numbe
           <Kpi label="Agendas nuevas" value={num(vivas.length)} sub={medidas.length ? `${aTiempo} de ${medidas.length} contactadas en ${META.minutos} min` : "Contacto de Laura: sin registro"} onClick={() => setProt("contacto")} />
         </div>}
 
-        {manager && <Panel titulo="Qué se está rompiendo" extra={<span className="muted">Una por vez, empezando por la primera</span>}>
-          {roto.length ? <ol className="cd-roto">{roto.map((x) => <li key={x.clave}><div><b>{x.titulo}</b><span>{x.lee}{x.quien && ` ${x.quien}.`}</span></div><button className="btn-filtros" onClick={() => setProt(x.clave)}>Cómo levantarla</button></li>)}</ol> : <p className="nota">Todo dentro de meta.</p>}
-          {faltan.map((x) => <p className="cd-sindato" key={x.clave}><span><span className="cd-falta">{x.titulo}.</span> {x.lee}</span><button className="link" onClick={() => setProt(x.clave)}>Cómo levantarla</button></p>)}
-          {hojaVieja && dia < "2027-01-05" && <p className="nota">La planilla vieja quedó cortada el {diaHora(d.sync_hoja)}. Desde ahora cada llamada se carga acá, tocándola en «Llamada por llamada».</p>}
-        </Panel>}
+        {manager && datos && <MetasMes d={datos} o={o} dia={dia} vendidoMeta={vendidoMeta} abrir={setProt} />}
 
         {!setter && <Panel titulo="Llamada por llamada" extra={<span className="muted">Toca una llamada para cargarla</span>}>
           <Tabla rows={d.llamadas} porPagina={25} onRow={setCarga} vacio="Sin llamadas este día" cols={[
@@ -196,7 +203,7 @@ export function ControlDiario({ reloadKey: rk, o, alCargar }: { reloadKey: numbe
           </Panel>
         </div>}
 
-        <Panel titulo="Agendas nuevas del día" extra={<span className="muted">{vivas.filter((a) => new Date(a.llamada).toLocaleDateString("en-CA", { timeZone: TZ }) === dia).length} de {vivas.length} para el mismo día · {manager || setter ? "tocá una para cargar el contacto" : "calificadas"}</span>}>
+        <Panel titulo="Agendas nuevas del día" extra={<span className="muted">{vivas.filter((a) => new Date(a.llamada).toLocaleDateString("en-CA", { timeZone: TZ }) === dia).length} de {vivas.length} para el mismo día · {manager || setter ? "toca una para cargar el contacto" : "calificadas"}</span>}>
           <Tabla rows={d.agendas} porPagina={15} onRow={manager || setter ? setAgenda : undefined} vacio="Sin agendas calificadas nuevas" cols={[
             { k: "h", label: "Entró", align: "l", get: (x) => hora(x.creada) },
             { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} /> },

@@ -269,7 +269,8 @@ export function Dashboard({ email }: { email: string }) {
               )}
             </span>
           )}
-          <span className="ancla">
+          {/* Comercial tiene sus propios filtros en cada vista: acá este botón no cambiaba nada */}
+          {tab !== "diario" && <span className="ancla">
             <button className={`btn-filtros ${nActivos ? "on" : ""}`} onClick={() => setPanel(panel === "filtros" ? null : "filtros")}>
               Filtros{nActivos ? ` · ${nActivos}` : ""} ▾
             </button>
@@ -284,7 +285,7 @@ export function Dashboard({ email }: { email: string }) {
                 </div>
               </div>
             )}
-          </span>
+          </span>}
           {nActivos > 0 && (
             <span className="chips">
               {activos.map((a) => <span key={a.k} className="chip-filtro">{a.label}<button aria-label={`Quitar ${a.label}`} onClick={() => setF({ ...f, [a.k]: a.vacio })}>✕</button></span>)}
@@ -304,7 +305,7 @@ export function Dashboard({ email }: { email: string }) {
         {err && <p className="error">Error: {err}</p>}
         {d && !permitidas.includes(tab) ? <div className="vacio">Sin acceso a esta sección.</div>
           : tab === "centro" ? <CentroComercial isOwner={esOwner} reloadKey={reloadKey} />
-          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} o={oferta} alCargar={() => setReloadKey((k) => k + 1)} />
+          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} o={oferta} datos={d} alCargar={() => setReloadKey((k) => k + 1)} />
           : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} o={oferta} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />
           : !props ? <div className="vacio">Cargando datos…</div>
