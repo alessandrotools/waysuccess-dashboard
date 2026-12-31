@@ -97,3 +97,27 @@ export function personas(d: DashDatos, o: DatosOferta | null, f: Filtros, from: 
       etapa: op?.etapa ?? null, abierta: op?.status === "open", objeciones: [...motivos], plan: c?.plan ?? null, minuto: c?.minuto ?? null, pago: c?.pago ?? null, dias: diasEntre(l.primeraAsistencia!, hoyISO()) };
   });
 }
+
+// ───────── Una ficha por lead del período: en qué quedó cada uno (portada «Hoy») ─────────
+export type Salida = "novino" | "sinoferta" | "nocompro" | "cliente";
+export interface Ficha { persona: string; contact_id: string | null; nombre: string; tier: string; closer: string; dia: string; salida: Salida; etapa: string | null; abierta: boolean; motivo: string; duda: boolean }
+export function fichas(d: DashDatos, o: DatosOferta | null, f: Filtros, from: string, to: string): Ficha[] {
+  const vinieron = personas(d, o, f, from, to), ya = new Set(vinieron.map((x) => x.persona)), L = leads(d), ahora = new Date().toISOString();
+  const opp = new Map(d.opps.map((x) => [x.persona, x])), ultima = new Map<string, Llamada>();
+  for (const l of d.llamadas) if (!["cancelled", "invalid"].includes(l.status)) { const y = ultima.get(l.persona); if (!y || (l.inicio ?? l.fecha) > (y.inicio ?? y.fecha)) ultima.set(l.persona, l); }
+  const agendo = new Map<string, string>();
+  for (const a of d.agendas) if (!agendo.has(a.persona) || a.fecha < agendo.get(a.persona)!) agendo.set(a.persona, a.fecha);
+  // No vino = agendó en el período, su última cita ya pasó y nunca asistió
+  const faltaron = [...L.values()].filter((l) => !ya.has(l.persona) && !l.primeraAsistencia && enRango(agendo.get(l.persona) ?? null, from, to) && pasa(l, f)).flatMap((l): Ficha[] => {
+    const u = ultima.get(l.persona), op = opp.get(l.persona);
+    if (!u || (u.inicio ?? u.fecha) > ahora) return [];
+    return [{ persona: l.persona, contact_id: u.contact_id, nombre: op?.nombre ?? "Sin nombre", tier: l.tier ?? "Sin dato", closer: u.closer ?? "Sin closer", dia: u.fecha, salida: "novino", etapa: op?.etapa ?? null, abierta: op?.status === "open", motivo: "", duda: false }];
+  });
+  return [...faltaron, ...vinieron.map((x): Ficha => ({ persona: x.persona, contact_id: x.contact_id, nombre: x.nombre, tier: x.tier, closer: x.closer, dia: x.dia, salida: x.compro ? "cliente" : x.oferta ? "nocompro" : "sinoferta", etapa: x.etapa, abierta: x.abierta, motivo: x.objeciones.join(", "), duda: x.soloHoja && !x.compro }))];
+}
+/** Llamadas que vienen, con lo que hay que ofrecer. */
+export function proximas(d: DashDatos, f: Filtros) {
+  const ahora = new Date().toISOString(), nom = new Map(d.opps.map((x) => [x.persona, x.nombre]));
+  return d.llamadas.filter((l) => l.inicio && l.inicio > ahora && !["cancelled", "invalid", "noshow"].includes(l.status) && pasa(l, f)).sort((a, b) => a.inicio!.localeCompare(b.inicio!))
+    .map((l) => ({ id: l.id, contact_id: l.contact_id, nombre: nom.get(l.persona) ?? "Sin nombre", tier: l.tier ?? "Sin dato", closer: l.closer ?? "Sin closer", inicio: l.inicio! }));
+}

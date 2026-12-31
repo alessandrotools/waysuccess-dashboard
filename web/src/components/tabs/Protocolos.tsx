@@ -82,7 +82,7 @@ export function FichaProtocolo({ clave, m, onClose }: { clave: string; m?: Metri
 
 export function Protocolos({ metricas, abrir }: { metricas: Metrica[]; abrir: (c: string) => void }) {
   return (
-    <Panel titulo="Cómo levantar cada métrica" extra={<span className="muted">En el orden en que se atacan. Tocá una para ver el protocolo.</span>}>
+    <Panel titulo="Cómo levantar cada métrica" extra={<span className="muted">En el orden en que se atacan. Toca una para ver el protocolo.</span>}>
       <Tabla rows={metricas} porPagina={12} onRow={(x) => abrir(x.clave)} cols={[
         { k: "n", label: "Métrica", align: "l", get: (x) => <button className="link" onClick={(e) => { e.stopPropagation(); abrir(x.clave); }}>{P.find((p) => p.clave === x.clave)?.nombre}</button> },
         { k: "e", label: "Estado", align: "l", get: (x) => <span className={ESTADO[x.estado][1]}>{ESTADO[x.estado][0]}</span> },

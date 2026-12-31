@@ -84,14 +84,14 @@ function rangeFor(p: Preset): [string, string] {
 // 16-11 (dueño): fuera Tendencias, Ciclo, Clientes, Números, Gráficos y Hoy (Hoy ya es un filtro de período)
 type Tab = "oferta" | "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
 const TABS: [Tab, string][] = [
-  ["resumen", "Resumen"], ["oferta", "Oferta"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Ads"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
+  ["resumen", "Inicio"], ["oferta", "Oferta"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Anuncios"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
 ];
 const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Control diario tiene su propio selector de día
 
 // ───────── Estado en la URL (filtros, pestaña y período se comparten con el enlace) ─────────
 function leerURL() {
   const q = new URLSearchParams(location.search);
-  const preset = (q.get("p") as Preset) || "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
+  const pq = q.get("p") as Preset, preset: Preset = pq === "today" || pq === "yesterday" || pq === "custom" || ATAJOS.some(([k]) => k === pq) ? pq : "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
   const [f0, t0] = rangeFor(preset === "custom" ? "today" : preset);
   const viejo: Record<string, Tab> = { comercial: "resumen" };
   const tabQ = q.get("tab") ?? "";
@@ -219,6 +219,7 @@ export function Dashboard({ email }: { email: string }) {
     f.fuente !== "Todas" ? { k: "fuente" as const, label: `Fuente: ${f.fuente}`, vacio: "Todas" } : null,
   ] as ({ k: keyof Filtros; label: string; vacio: string } | null)[]).filter((x) => x != null);
   const nActivos = activos.length;
+  const fechaHora = (x: string) => new Date(x).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   const ultima = d?.sync?.ghl ? new Date(d.sync.ghl).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
   const props = d ? { d, f: fEf, from, to } : null;
 
@@ -226,21 +227,20 @@ export function Dashboard({ email }: { email: string }) {
     <TierContext.Provider value={tiers}>
     <PaletaContext.Provider value={escala(BASE[tab])}>
     <div className="app" data-tab={tab} style={varsPestana(tab) as React.CSSProperties}>
-      <header className="barra">
-        <div className="barra-1">
-          <span className="brand">WaySuccess</span>
-          <nav className="pestanas" role="tablist" aria-label="Sección">
-            {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} style={{ "--c": BASE[k], "--c-claro": escala(BASE[k])[3] } as React.CSSProperties} onClick={() => setTab(k)}><i className="punto" />{l}</button>)}
-          </nav>
-          <span className="barra-user">
-            <span className="muted" title={`GHL: ${ultima}`}>
-              {prog ? `${refreshing ? "Actualizando…" : "Listo"} GHL ${prog.ghl} Meta ${prog.meta} Cálculo ${prog.calc}` : `Actualizado ${ultimaAct ? new Date(ultimaAct).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : ultima}`}
-            </span>
-            <button className="link" onClick={refresh} disabled={refreshing}>{refreshing ? "Actualizando…" : "Actualizar"}</button>
-            <button className="link" onClick={() => setShowPw((v) => !v)} title={email}>Contraseña</button>
-            <button className="link" onClick={() => supabase.auth.signOut()}>Salir</button>
-          </span>
+      <aside className="menu">
+        <span className="marca">WaySuccess</span>
+        <nav role="tablist" aria-label="Sección">
+          {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); scrollTo(0, 0); }}>{l}</button>)}
+        </nav>
+        <div className="cuenta">
+          <span title={`GHL: ${ultima}`}>{prog ? `GHL ${prog.ghl} Meta ${prog.meta} Cálculo ${prog.calc}` : <>GHL {ultimaAct ? fechaHora(ultimaAct) : ultima}{esOwner && d?.sync?.meta && <><br />Anuncios {fechaHora(d.sync.meta)}</>}</>}</span>
+          <button onClick={refresh} disabled={refreshing}>{refreshing ? "Actualizando…" : "Actualizar"}</button>
+          <button onClick={() => setShowPw((v) => !v)} title={email}>Contraseña</button>
+          <button onClick={() => supabase.auth.signOut()}>Salir</button>
         </div>
+      </aside>
+      <div className="lienzo">
+      <header>
         <div className="barra-2">
           {!SIN_PERIODO.includes(tab) && (
             <span className="ancla">
@@ -307,7 +307,7 @@ export function Dashboard({ email }: { email: string }) {
           : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} o={oferta} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />
           : !props ? <div className="vacio">Cargando datos…</div>
-          : tab === "resumen" ? <Resumen {...props} o={oferta} verOferta={permitidas.includes("oferta") ? () => setTab("oferta") : undefined} />
+          : tab === "resumen" ? <Resumen {...props} o={oferta} reloadKey={reloadKey} actualizar={refresh} actualizando={refreshing} foto={ultimaAct} />
           : tab === "oferta" && esOwner ? <Oferta {...props} o={oferta} />
           : tab === "equipo" ? <Equipo {...props} reloadKey={reloadKey} irASeguimientos={(c) => { setF({ ...f, closer: c }); setTab("seguimientos"); }} />
           : tab === "seguimientos" ? <Seguimientos d={props.d} f={props.f} setCloser={(c) => setF({ ...f, closer: c })} />
@@ -315,6 +315,7 @@ export function Dashboard({ email }: { email: string }) {
           : tab === "cobranza" ? <Cobranza {...props} />
           : null}
       </main>
+      </div>
     </div>
     </PaletaContext.Provider>
     </TierContext.Provider>

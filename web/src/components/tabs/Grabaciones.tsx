@@ -59,7 +59,7 @@ export function Grabaciones({ dia, reloadKey }: { dia: string; reloadKey: number
           ...(d.todo ? [{ k: "l", label: "Enlace para conectar", get: (x: Conexion) => <button className="link" onClick={() => copiar(x)}>{copiado === x.persona ? "Copiado" : x.token ? "Copiar enlace" : x.conectado ? "Crear otro" : "Crear y copiar"}</button> }] : []),
         ]} />
       </Panel>
-      <Panel titulo={`Llamadas grabadas · ${con.length}`} extra={<span className="muted">Tocá una para leer la transcripción</span>}>
+      <Panel titulo={`Llamadas grabadas · ${con.length}`} extra={<span className="muted">Toca una para leer la transcripción</span>}>
         <Tabla rows={con} porPagina={20} onRow={setAbierta} buscar={(x) => `${x.nombre ?? ""} ${x.persona} ${x.titulo ?? ""}`} vacio="Todavía no llegó ninguna grabación" cols={[
           { k: "f", label: "Llamada", align: "l", get: (x) => fh(x.inicio) },
           { k: "n", label: "Lead", align: "l", get: (x) => <Lead id={x.contact_id} nombre={x.nombre} /> },

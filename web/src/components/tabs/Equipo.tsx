@@ -26,7 +26,7 @@ function Closers({ d, f, from, to, irASeguimientos }: { d: DashDatos; f: Filtros
   const r = (a: number, b: number) => (b > 0 ? a / b : null);
   const ok = (v: number | null, meta: number) => (v != null && v >= meta ? "en-meta" : "");
   return (
-    <Panel className="lleno" titulo="Closers" extra={<span className="muted">Comisión: 3% de lo cobrado · meta de cierres = plan (Proyecciones) prorrateada al período</span>}>
+    <Panel className="lleno" titulo="Closers" extra={<span className="muted">Comisión: 3% de lo cobrado</span>}>
       <Tabla
         rows={filas}
         porPagina={12}
@@ -39,17 +39,12 @@ function Closers({ d, f, from, to, irASeguimientos }: { d: DashDatos; f: Filtros
           { k: "pa", label: "% Asist.", get: (x) => <Valor k="p" v={r(x.asistencias, x.agendas_sesion_pasada)} />, cls: (x) => ok(r(x.asistencias, x.agendas_sesion_pasada), obj.pct_asistencia) },
           { k: "of", label: "Ofertas", get: (x) => <Valor k="n" v={x.ofertas} /> },
           { k: "po", label: "% Oferta", get: (x) => <Valor k="p" v={r(x.ofertas, x.asistencias)} />, cls: (x) => ok(r(x.ofertas, x.asistencias), obj.pct_oferta) },
-          { k: "ci", label: "Cierres", get: (x) => <Valor k="n" v={x.cierres} /> },
-          { k: "cs", label: "Cierres en seg.", get: (x) => <Valor k="n" v={x.cierres_seguimiento} /> },
-          { k: "ct", label: "Cierres totales", get: (x) => <Valor k="n" v={x.cierres_totales} /> },
+          { k: "ct", label: "Clientes", get: (x) => <Valor k="n" v={x.cierres_totales} /> },
           { k: "pc", label: "% Cierre", get: (x) => <Valor k="p" v={r(x.cierres_totales, x.asistencias)} />, cls: (x) => ok(r(x.cierres_totales, x.asistencias), obj.pct_cierre) },
           { k: "v", label: "Vendido", get: (x) => <Valor k="m" v={x.vendido} /> },
           { k: "co", label: "Cobrado", get: (x) => <Valor k="m" v={x.cobrado} /> },
-          { k: "cseg", label: "Cobrado en seg.", get: (x) => <Valor k="m" v={x.cobrado_seguimiento} /> },
-          { k: "ctot", label: "Cobrado total", get: (x) => <Valor k="m" v={x.cobrado_total} /> },
+          { k: "ctot", label: "Cobrado con cuotas", get: (x) => <Valor k="m" v={x.cobrado_total} /> },
           { k: "com", label: "Comisión", get: (x) => <Valor k="m" v={x.comisiones} /> },
-          { k: "m", label: "Meta cierres", get: (x) => (x.meta_cierres == null ? "—" : <Valor k="n" v={x.meta_cierres} txt={dec(x.meta_cierres)} />) },
-          { k: "pm", label: "% Meta", get: (x) => <Valor k="p" v={x.pct_meta} />, cls: (x) => ok(x.pct_meta, 1) },
           { k: "sa", label: "Seguimientos", get: (x) => <button className="link" onClick={() => irASeguimientos(x.closer)}>{num(x.seguimientos_abiertos)} →</button> },
         ]}
         vacio="Ningún closer con actividad en el período"

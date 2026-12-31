@@ -173,7 +173,7 @@ export function Revisar({ g, recargar }: { g: DatosGestion; recargar: () => void
         { k: "f", label: "Momento más flojo", align: "l", get: (x) => x.flojo ?? "—" }, { k: "k", label: "Por practicar", get: (x) => num(x.pend) },
       ]} />
     </Panel>
-    <Panel titulo={`Llamadas para revisar · ${vinieron.length}`} extra={<span className="muted">Las que asistieron en 14 días. Tocá una para ponerle puntaje.</span>}>
+    <Panel titulo={`Llamadas para revisar · ${vinieron.length}`} extra={<span className="muted">Las que asistieron en 14 días. Toca una para ponerle puntaje.</span>}>
       <Tabla rows={vinieron} porPagina={15} onRow={setAbre} buscar={(x) => `${x.nombre} ${x.closer}`} vacio="Sin llamadas" cols={[
         { k: "f", label: "Llamada", align: "l", get: (x) => fh(x.inicio) }, { k: "n", label: "Lead", align: "l", get: (x) => x.nombre }, { k: "c", label: "Closer", align: "l", get: (x) => x.closer },
         { k: "p", label: "Tier", get: (x) => <TierDe id={x.contact_id} /> }, { k: "r", label: "Resultado", get: (x) => (x.cerro ? <span className="cd-ok">Compró</span> : x.oferta ? "Con oferta" : x.oferta === false ? <span className="cd-mal">Sin oferta</span> : "—") },

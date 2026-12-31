@@ -128,7 +128,7 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
   const kpis: [string, string, string?][] = [
     ["Cobrado orgánico", money(t.cash), `${num(t.ventas)} cierres${mejor ? ` · la que más cobró: ${nombrePieza(mejor.pieza)}` : ""}`],
     ["Contactos nuevos", num(t.contactos), `${pct(ratio(t.sinPieza, t.contactos), 0)} sin pieza identificada (${num(t.sinPieza)})`],
-    ["Agendas", num(t.agendas), "Calificadas, igual que el Resumen"],
+    ["Agendas", num(t.agendas), "Calificadas"],
     ["Asistencias", num(t.asistencias), `${pct(ratio(t.asistencias, t.agendas), 0)} de asistencia`],
     ["Asistencias calificadas", num(t.calificadas), `${pct(ratio(t.calificadas, t.asistencias), 0)} de las asistencias`],
     ["% Cierre", pct(ratio(t.ventas, t.asistencias), 0), `${num(t.ventas)} cierres de ${num(t.asistencias)} asistencias`],
@@ -167,7 +167,7 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
           </div>
         </section>
         <section className="kpi-group" style={{ ["--tone" as string]: "#5DCAA5" }} aria-busy={loading}>
-          <h3 className="kpi-group-title">Resultado comercial (mismas reglas que el Resumen)</h3>
+          <h3 className="kpi-group-title">Resultado comercial</h3>
           <div className="kpis">
             {kpis.filter(([l]) => l !== "Clics en links").map(([label, value, sub]) => (
               <div key={label} className="kpi">
@@ -192,7 +192,7 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
       <section className="card table-card">
         <div className="table-head">
           <div className="seg formatos-tabs" role="tablist" aria-label="Formato">
-            {([["reel", "🎬 Reels"], ["post", "🖼 Posts"], ["historia", "⏱ Historias"], ["tabla", "☰ Todas las piezas"]] as const).map(([k, l]) => (
+            {([["reel", "Reels"], ["post", "Posts"], ["historia", "Historias"], ["tabla", "Todas las piezas"]] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={vista === k} className={vista === k ? "on" : ""} onClick={() => setVista(k)}>{l}</button>
             ))}
           </div>

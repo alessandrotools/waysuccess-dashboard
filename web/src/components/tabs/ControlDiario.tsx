@@ -143,7 +143,7 @@ export function ControlDiario({ reloadKey: rk, o, alCargar }: { reloadKey: numbe
           {hojaVieja && dia < "2027-01-05" && <p className="nota">La planilla vieja quedó cortada el {diaHora(d.sync_hoja)}. Desde ahora cada llamada se carga acá, tocándola en «Llamada por llamada».</p>}
         </Panel>}
 
-        {!setter && <Panel titulo="Llamada por llamada" extra={<span className="muted">Tocá una llamada para cargarla</span>}>
+        {!setter && <Panel titulo="Llamada por llamada" extra={<span className="muted">Toca una llamada para cargarla</span>}>
           <Tabla rows={d.llamadas} porPagina={25} onRow={setCarga} vacio="Sin llamadas este día" cols={[
             { k: "h", label: "Hora", align: "l", get: (x) => hora(x.inicio) },
             { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} /> },

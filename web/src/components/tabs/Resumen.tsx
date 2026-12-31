@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react";
 import { FECHA_INICIO_DATOS, FILAS_RESUMEN, FUENTES, bloque, hoyISO, leads, periodoAnterior, semanal, variacion, type Bloque, type DashDatos, type Filtros } from "../../lib/metricas";
 import type { DatosOferta } from "../../lib/oferta";
-import { Panorama } from "./Panorama";
+import { Hoy } from "./Hoy";
 import { Barras, C, Panel, Seg, Valor } from "../ui";
 
 // Resumen = solo la "Vista empresa" (aprobada por Luca): Comercial + una columna por fuente, filas en el orden del Tracker.
 type Vista = "mes" | "tabla" | "crecimiento";
-const VISTAS = [["mes", "Cómo vamos"], ["tabla", "Tabla completa"], ["crecimiento", "Crecimiento"]] as const;
-export function Resumen({ d, o, f, from, to, verOferta }: { d: DashDatos; o: DatosOferta | null; f: Filtros; from: string; to: string; verOferta?: () => void }) {
+const VISTAS = [["mes", "Volver al inicio"], ["tabla", "Tabla completa"], ["crecimiento", "Crecimiento"]] as const;
+export function Resumen({ d, o, f, from, to, reloadKey, actualizar, actualizando, foto }: { d: DashDatos; o: DatosOferta | null; f: Filtros; from: string; to: string; reloadKey: number; actualizar: () => void; actualizando: boolean; foto: string | null }) {
   // 17-11 (Rod): ver cómo crecen los leads semana a semana para decidir cuándo sumar closers.
   const [vista, setVista] = useState<Vista>("mes");
-  if (vista === "mes") return <div className="tab-col"><Seg label="Vista" className="seg-grande" value={vista} onChange={setVista} options={VISTAS} /><Panorama d={d} o={o} f={f} from={from} to={to} verOferta={verOferta} /></div>;
+  if (vista === "mes") return <Hoy d={d} o={o} f={f} from={from} to={to} reloadKey={reloadKey} actualizar={actualizar} actualizando={actualizando} foto={foto} irANumeros={() => { setVista("tabla"); scrollTo(0, 0); }} />;
   if (vista === "crecimiento") return <Crecimiento d={d} f={f} setVista={setVista} />;
   return <Tabla d={d} f={f} from={from} to={to} setVista={setVista} />;
 }

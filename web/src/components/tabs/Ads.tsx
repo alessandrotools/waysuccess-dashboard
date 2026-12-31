@@ -145,18 +145,18 @@ export function Ads({ from, to, reloadKey, o }: { from: string; to: string; relo
   const calReag = (total.calificadas_reag ?? 0) + (total.calificadas_jessik_reag ?? 0);
   const split = (tot: number, reag: number) => (reag > 0 ? ` · ${num(tot - reag)} nuevas · ${num(reag)} volvieron tras 2 semanas` : "");
 
-  const kpis: [string, string, string?][] = [
+  const kpis: [string, string, string?, string?][] = [
     ["Inversión", money(total.spend)],
-    ["Agendas", num(total.agendas), `${money(costPer(total.spend, total.agendas))} c/u${split(total.agendas, agReag)}`],
+    ["Agendas", num(total.agendas), `${money(costPer(total.spend, total.agendas))} cada una`, split(total.agendas, agReag).slice(3)],
     ["Agendas del nicho", num(total.nicho ?? 0), `${money(costPer(total.spend, total.nicho ?? 0))} cada una · T1 ${num(total.t1 ?? 0)} · T2 ${num(total.t2 ?? 0)} · T3 ${num(total.t3 ?? 0)}`],
-    ["Agendas calificadas", num(calif(total)), `${money(costPer(total.spend, calif(total)))} por agenda calificada · ${pct(ratio(calif(total), total.agendas), 0)} de las agendas${calReag > 0 ? ` · ${num(calReag)} volvieron tras 2 semanas` : ""}`],
+    ["Agendas calificadas", num(calif(total)), `${money(costPer(total.spend, calif(total)))} cada una · ${pct(ratio(calif(total), total.agendas), 0)} de las agendas`, calReag > 0 ? `${num(calReag)} volvieron tras 2 semanas` : ""],
     ["Asistencias", num(total.asistencias), show
       ? `Show rate ${pct(ratio(show.asistencias, show.pasadas), 0)} · ${num(show.asistencias)} de ${num(show.pasadas)} llamadas que ya pasaron · ${num(show.por_venir)} por venir`
       : undefined],
-    ["Cierres", num(ventas.n), total.asistencias > 0 ? `${pct(ratio(ventas.n, total.asistencias), 1)} de cierre sobre asistencias (${num(ventas.n)} de ${num(total.asistencias)})` : "Sin asistencias en el período"],
+    ["Cierres", num(ventas.n), total.asistencias > 0 ? `${pct(ratio(ventas.n, total.asistencias), 1)} de las asistencias` : "Sin asistencias en el período"],
     ["Vendido", money(ventas.vendido)],
     ["Cobrado", money(ventas.cobrado), undefined],
-    ["ROAS", total.spend > 0 ? `${(ventas.cobrado / total.spend).toFixed(2)}x` : "—", total.spend > 0 ? `Cobrado ÷ inversión · vendido ${(ventas.vendido / total.spend).toFixed(2)}x` : "Sin inversión en el período"],
+    ["ROAS", total.spend > 0 ? `${(ventas.cobrado / total.spend).toFixed(2)}x` : "—", total.spend > 0 ? `Sobre lo vendido, ${(ventas.vendido / total.spend).toFixed(2)}x` : "Sin inversión en el período"],
   ];
 
   return (
@@ -164,8 +164,8 @@ export function Ads({ from, to, reloadKey, o }: { from: string; to: string; relo
       {err && <p className="error">Error: {err}</p>}
 
       <section className="kpis ads-kpis" aria-busy={loading}>
-        {kpis.map(([label, value, sub]) => (
-          <div key={label} className="kpi">
+        {kpis.map(([label, value, sub, detalle]) => (
+          <div key={label} className="kpi" title={detalle || undefined}>
             <div className="kpi-label">{label}</div>
             <div className="kpi-value">{value}</div>
             {sub && <div className="kpi-sub">{sub}</div>}
