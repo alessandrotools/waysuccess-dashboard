@@ -17,6 +17,8 @@ h1, h2, h3 { font-stretch: 88%; letter-spacing: -0.015em; text-wrap: balance; }
 .app { height: auto; min-height: 100vh; overflow: visible; display: grid; grid-template-columns: 188px minmax(0, 1fr); align-items: start; }
 .menu { position: sticky; top: 0; height: 100vh; padding: 22px 12px 18px; display: flex; flex-direction: column; gap: 22px; }
 .menu .marca { font-size: 21px; font-weight: 800; font-stretch: 75%; letter-spacing: -0.01em; padding: 0 12px; }
+.logo { display: block; width: 118px; height: auto; color: var(--rojo); }
+.login .brand { color: var(--rojo); } .login .brand::before { display: none; }
 .menu nav { display: grid; gap: 2px; }
 .menu nav button { font: inherit; font-size: 15.5px; font-weight: 500; text-align: left; border: 0; background: none; color: var(--text-2); padding: 10px 12px; border-radius: 8px; cursor: pointer; }
 .menu nav button:hover { background: #dbe3e6; color: var(--text); }
@@ -143,7 +145,7 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 .v-n { color: var(--text); font-weight: 600; }
 .closer-tono { color: var(--text); } .closer-tono::before { display: none; } tr.fila-closer td:first-child { box-shadow: none; }
 .vs.up, td.up { color: var(--verde); } .vs.down, td.down, table.t2 td.estado-vencido, table.t2 td.estado-sin-fecha { color: var(--rojo); } table.t2 td.estado-hoy, .txt-alerta, .kpi2.alerta .kpi2-sub .txt-alerta { color: var(--warn); }
-.grafico { height: 240px; flex: none; } .grid3x3 { grid-template-rows: none; } .grid3x3 .grafico { height: 200px; }
+.grafico { height: 240px; flex: none; } .fila2.media, .fila-60-40.media { height: auto; } .fila2.media > .panel, .fila-60-40.media > .panel, .grid2x2 > .panel { height: auto; } .alto { height: auto; } .grid3x3 { grid-template-rows: none; } .grid3x3 .grafico { height: 200px; }
 .tabla-scroll { max-height: none; overflow-x: auto; }
 .cd-cab h1 { font-size: 26px; font-weight: 750; min-width: 0; text-align: left; } .cd-roto { font-size: 15px; } .cd-roto span { font-size: 14px; }
 .chip-t { border: 0; border-radius: 5px; } .chip-t.n1 { background: var(--text); color: #fff; } .chip-t.n2 { background: #5b7681; color: #fff; } .chip-t.n3 { background: #cfdbdf; color: var(--text); }
@@ -166,7 +168,7 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 @media (max-width: 900px) {
   .app { display: block; padding-bottom: 66px; }
   .menu { position: static; height: auto; padding: 12px 14px 4px; display: block; }
-  .menu .marca { padding: 0; display: inline-block; }
+  .menu .marca { padding: 2px 0; display: inline-block; } .logo { width: 92px; }
   .menu .cuenta { display: inline-flex; float: right; gap: 12px; padding: 0; } .menu .cuenta span { display: none; }
   .menu nav { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--axis); display: flex; overflow-x: auto; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); gap: 0; }
   .menu nav button { font-size: 12.5px; letter-spacing: -0.015em; padding: 11px 5px; flex: 1 0 auto; text-align: center; }

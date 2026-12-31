@@ -1,3 +1,4 @@
+import { Logo } from "./components/Logo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, rpcReintento } from "./lib/supabase";
@@ -50,7 +51,7 @@ function Login() {
   return (
     <div className="center">
       <form className="card login" onSubmit={submit}>
-        <div className="brand">WaySuccess</div>
+        <div className="brand"><Logo /></div>
         <p className="muted">Dashboard comercial y de anuncios</p>
         <label>Email<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Contraseña<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
@@ -228,7 +229,7 @@ export function Dashboard({ email }: { email: string }) {
     <PaletaContext.Provider value={escala(BASE[tab])}>
     <div className="app" data-tab={tab} style={varsPestana(tab) as React.CSSProperties}>
       <aside className="menu">
-        <span className="marca">WaySuccess</span>
+        <span className="marca"><Logo /></span>
         <nav role="tablist" aria-label="Sección">
           {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); scrollTo(0, 0); }}>{l}</button>)}
         </nav>
