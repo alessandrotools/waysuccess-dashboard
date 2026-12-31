@@ -41,10 +41,10 @@ const COLS: Col[] = [
   ["Motivo", (r) => r.motivo ?? "—", "long"],
   ["Estado", (r) => r.estado ?? "—"],
   ["Llamada", (r) => fecha(r.llamada_at)],
+  ["Ingresos", (r) => r.ingresos ?? "—"],
+  ["Nicho", (r) => r.nicho ?? "—", "long"],
   ["Email", (r) => r.email ?? "—"],
   ["Teléfono", (r) => r.phone ?? "—"],
-  ["Nicho", (r) => r.nicho ?? "—", "long"],
-  ["Ingresos", (r) => r.ingresos ?? "—"],
   ["utm_campaign", (r) => r.utm_campaign ?? "—", "long"],
   ["utm_content", (r) => r.utm_content ?? "—"],
 ];
