@@ -93,19 +93,20 @@ type Tab = "funnel" | "oferta" | "diario" | "resumen" | "equipo" | "seguimientos
 const TABS: [Tab, string][] = [
   ["resumen", "Inicio"], ["oferta", "Oferta"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Anuncios"], ["funnel", "Funnel"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
 ];
-const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Control diario tiene su propio selector de día
+const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Comercial usa el mismo período, pero lo muestra solo en las vistas que lo usan
 
 // ───────── Estado en la URL (filtros, pestaña y período se comparten con el enlace) ─────────
 function leerURL() {
   const q = new URLSearchParams(location.search);
   const pq0 = q.get("p") ?? "", pq = (pq0 === "lastmonth" ? mesesAnteriores()[0] ?? "month" : pq0) as Preset;
-  const preset: Preset = pq === "custom" || esMes(pq) || [...RAPIDOS, ...OTROS].some(([k]) => k === pq) ? pq : "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
-  const [f0, t0] = rangeFor(preset === "custom" ? "today" : preset);
+  const dia = q.get("tab") === "diario" && !pq0 ? q.get("dia") ?? "" : ""; // enlaces viejos del calendario: ?tab=diario&dia=2026-12-28
+  const preset: Preset = /^\d{4}-\d\d-\d\d$/.test(dia) ? "custom" : q.get("tab") === "diario" && !pq0 ? "today" : pq === "custom" || esMes(pq) || [...RAPIDOS, ...OTROS].some(([k]) => k === pq) ? pq : "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
+  const [f0, t0] = dia && preset === "custom" ? [dia, dia] : rangeFor(preset === "custom" ? "today" : preset);
   const viejo: Record<string, Tab> = { comercial: "resumen" };
   const tabQ = q.get("tab") ?? "";
   return {
     tab: (viejo[tabQ] ?? (TABS.some(([k]) => k === tabQ) ? tabQ : "resumen")) as Tab,
-    preset,
+    preset, conPeriodo: !!pq0 || !!dia,
     from: preset === "custom" ? clamp(q.get("desde") || f0) : f0,
     to: preset === "custom" ? q.get("hasta") || t0 : t0,
     f: { producto: "Todos", closer: q.get("closer") || "Todos", tier: q.get("tier") || "Todos", fuente: q.get("fuente") || "Todas" } as Filtros,
@@ -166,7 +167,11 @@ export function Dashboard({ email }: { email: string }) {
   };
   const permitidas = PORROL[rol ?? ""] ?? [];
   const tabs = TABS.filter(([k]) => permitidas.includes(k)).map(([k, l]) => [k, rol === "closer" && k === "equipo" ? "Mis números" : k === "diario" && rol === "closer" ? "Mis llamadas" : k === "diario" && rol === "finanzas" ? "Mis agendas" : l] as [Tab, string]);
-  useEffect(() => { if (rol && vistaLista && !permitidas.includes(tab) && permitidas.length) setTab(permitidas[0]); }, [rol, vistaTotal, vistaLista]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Closers y Laura entran directo a sus llamadas de hoy; si no tocaron el período, las demás pestañas siguen abriendo en el mes
+  const solo = useRef(false);
+  const elegirPreset = (p: Preset) => { solo.current = false; setPreset(p); };
+  const elegirFechas = useCallback((a: string, b = a) => { solo.current = false; setPreset("custom"); setRange([a, b]); }, []);
+  useEffect(() => { if (rol && vistaLista && !permitidas.includes(tab) && permitidas.length) { setTab(permitidas[0]); if (permitidas[0] === "diario" && !ini.conPeriodo) { solo.current = true; setPreset("today"); } } }, [rol, vistaTotal, vistaLista]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (preset !== "custom") setRange(rangeFor(preset)); }, [preset]);
 
@@ -178,7 +183,7 @@ export function Dashboard({ email }: { email: string }) {
     if (f.closer !== "Todos") q.set("closer", f.closer);
     if (f.tier !== "Todos") q.set("tier", f.tier);
     if (f.fuente !== "Todas") q.set("fuente", f.fuente);
-    if (tab === "diario") for (const k of ["vista", "dia", "persona"]) { const v = new URLSearchParams(location.search).get(k); if (v) q.set(k, v); } // Comercial maneja su vista y su día
+    if (tab === "diario") for (const k of ["vista", "persona", "metrica"]) { const v = new URLSearchParams(location.search).get(k); if (v) q.set(k, v); } // Comercial maneja su vista
     history.replaceState(null, "", `${location.pathname}?${q}`);
   }, [tab, preset, from, to, f]);
 
@@ -224,6 +229,24 @@ export function Dashboard({ email }: { email: string }) {
   const ultima = d?.sync?.ghl ? new Date(d.sync.ghl).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
   const props = d ? { d, f: fEf, from, to } : null;
 
+  const periodo = (
+    <>
+      <span className="seg" role="group" aria-label="Período">
+        {RAPIDOS.map(([p, l]) => <button key={p} aria-pressed={preset === p} className={preset === p ? "on" : ""} onClick={() => elegirPreset(p)}>{l}</button>)}
+      </span>
+      <select className={`fl ${RAPIDOS.some(([p]) => p === preset) ? "" : "on"}`} aria-label="Otro período" value={RAPIDOS.some(([p]) => p === preset) ? "" : preset} onChange={(e) => elegirPreset(e.target.value as Preset)}>
+        <option value="" disabled hidden>Otro período</option>
+        <optgroup label="Meses">{mesesAnteriores().map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}</optgroup>
+        <optgroup label="Más">{OTROS.map(([p, l]) => <option key={p} value={p}>{l}</option>)}<option value="custom">Elegir fechas</option></optgroup>
+      </select>
+      {preset === "custom" && <span className="fl-fechas">
+        <input type="date" aria-label="Desde" value={from} min={FECHA_INICIO_DATOS} onChange={(e) => { const v = e.target.value; if (v >= FECHA_INICIO_DATOS) setRange([v, to < v ? v : to]); }} />
+        <span>a</span>
+        <input type="date" aria-label="Hasta" value={to} min={FECHA_INICIO_DATOS} onChange={(e) => { const v = e.target.value; if (v >= FECHA_INICIO_DATOS) setRange([from > v ? v : from, v]); }} />
+      </span>}
+    </>
+  );
+
   return (
     <TierContext.Provider value={tiers}>
     <PaletaContext.Provider value={escala(BASE[tab])}>
@@ -231,7 +254,7 @@ export function Dashboard({ email }: { email: string }) {
       <aside className="menu">
         <span className="marca"><Logo /></span>
         <nav role="tablist" aria-label="Sección">
-          {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); scrollTo(0, 0); }}>{l}</button>)}
+          {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); if (solo.current) setPreset(k === "diario" ? "today" : "month"); scrollTo(0, 0); }}>{l}</button>)}
         </nav>
         <div className="cuenta">
           <span title={`GHL: ${ultima}`}>{prog ? `GHL ${prog.ghl} Meta ${prog.meta} Cálculo ${prog.calc}` : <>GHL {ultimaAct ? fechaHora(ultimaAct) : ultima}{esOwner && d?.sync?.meta && <><br />Anuncios {fechaHora(d.sync.meta)}</>}</>}</span>
@@ -243,21 +266,7 @@ export function Dashboard({ email }: { email: string }) {
       <div className="lienzo">
       <header>
         <div className="barra-2">
-          {!SIN_PERIODO.includes(tab) && <>
-            <span className="seg" role="group" aria-label="Período">
-              {RAPIDOS.map(([p, l]) => <button key={p} aria-pressed={preset === p} className={preset === p ? "on" : ""} onClick={() => setPreset(p)}>{l}</button>)}
-            </span>
-            <select className={`fl ${RAPIDOS.some(([p]) => p === preset) ? "" : "on"}`} aria-label="Otro período" value={RAPIDOS.some(([p]) => p === preset) ? "" : preset} onChange={(e) => setPreset(e.target.value as Preset)}>
-              <option value="" disabled hidden>Otro período</option>
-              <optgroup label="Meses">{mesesAnteriores().map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}</optgroup>
-              <optgroup label="Más">{OTROS.map(([p, l]) => <option key={p} value={p}>{l}</option>)}<option value="custom">Elegir fechas</option></optgroup>
-            </select>
-            {preset === "custom" && <span className="fl-fechas">
-              <input type="date" aria-label="Desde" value={from} min={FECHA_INICIO_DATOS} onChange={(e) => { const v = e.target.value; if (v >= FECHA_INICIO_DATOS) setRange([v, to < v ? v : to]); }} />
-              <span>a</span>
-              <input type="date" aria-label="Hasta" value={to} min={FECHA_INICIO_DATOS} onChange={(e) => { const v = e.target.value; if (v >= FECHA_INICIO_DATOS) setRange([from > v ? v : from, v]); }} />
-            </span>}
-          </>}
+          {!SIN_PERIODO.includes(tab) && periodo}
           {/* Comercial tiene sus propios filtros en cada vista; en Funnel la visita todavía no tiene closer ni tier */}
           {tab !== "diario" && tab !== "funnel" && <span className="fl-grupo">
             {!d?.closer_fijo && <select className={`fl ${f.closer !== "Todos" ? "on" : ""}`} aria-label="Closer" value={f.closer === "Todos" ? "" : f.closer} onChange={(e) => setF({ ...f, closer: e.target.value })}><option value="" disabled hidden>Closer</option><option value="Todos">Todos</option>{opts.closers.map((c) => <option key={c}>{c}</option>)}</select>}
@@ -278,7 +287,7 @@ export function Dashboard({ email }: { email: string }) {
         {err && <p className="error">Error: {err}</p>}
         {d && !permitidas.includes(tab) ? <div className="vacio">Sin acceso a esta sección.</div>
           : tab === "centro" ? <CentroComercial isOwner={esOwner} reloadKey={reloadKey} />
-          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} o={oferta} datos={d} alCargar={() => setReloadKey((k) => k + 1)} />
+          : tab === "diario" ? <ControlDiario from={from} to={to} periodo={periodo} elegir={elegirFechas} reloadKey={reloadKey} o={oferta} datos={d} alCargar={() => setReloadKey((k) => k + 1)} />
           : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} o={oferta} />
           : tab === "funnel" && esOwner ? <Funnel from={from} to={to} reloadKey={reloadKey} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />

@@ -54,6 +54,14 @@ export function parteDelMes(ym: string, dia: number) {
 /** Meta solo si el período es el mes desde el día 1: contra 7 días sueltos no se puede comparar. */
 export const metaDe = (o: DatosOferta | null, from: string, to: string) => (from.slice(0, 7) === to.slice(0, 7) && from.endsWith("-01") ? o?.metas.find((m) => m.mes.slice(0, 7) === from.slice(0, 7)) ?? null : null);
 
+/** Meta para un período dentro de un mes con metas. Mes desde el día 1: la meta entera y la parte que toca hoy. Un día o una semana: solo su parte. */
+export function metaPeriodo(o: DatosOferta | null, from: string, to: string) {
+  const ym = from.slice(0, 7), m = ym === to.slice(0, 7) ? o?.metas.find((x) => x.mes.slice(0, 7) === ym) : null;
+  if (!m) return null;
+  const mes = from.endsWith("-01") && from !== to, hasta = parteDelMes(ym, +to.slice(8)), antes = parteDelMes(ym, +from.slice(8) - 1);
+  return { m, mes, toca: mes ? hasta : null, parte: mes ? 1 : hasta - antes };
+}
+
 // ───────── Embudo por tier (mismas reglas que Resumen y Equipo: bloque()) ─────────
 export function embudo(d: DashDatos, f: Filtros, from: string, to: string) {
   const L = leads(d);
@@ -105,12 +113,10 @@ export function fichas(d: DashDatos, o: DatosOferta | null, f: Filtros, from: st
   const vinieron = personas(d, o, f, from, to), ya = new Set(vinieron.map((x) => x.persona)), L = leads(d), ahora = new Date().toISOString();
   const opp = new Map(d.opps.map((x) => [x.persona, x])), ultima = new Map<string, Llamada>();
   for (const l of d.llamadas) if (!["cancelled", "invalid"].includes(l.status)) { const y = ultima.get(l.persona); if (!y || (l.inicio ?? l.fecha) > (y.inicio ?? y.fecha)) ultima.set(l.persona, l); }
-  const agendo = new Map<string, string>();
-  for (const a of d.agendas) if (!agendo.has(a.persona) || a.fecha < agendo.get(a.persona)!) agendo.set(a.persona, a.fecha);
-  // No vino = agendó en el período, su última cita ya pasó y nunca asistió
-  const faltaron = [...L.values()].filter((l) => !ya.has(l.persona) && !l.primeraAsistencia && enRango(agendo.get(l.persona) ?? null, from, to) && pasa(l, f)).flatMap((l): Ficha[] => {
+  // No vino = su última cita fue en el período, ya pasó y nunca asistió. 31-12: antes iba por el día en que reservó y en un día o una semana no coincidía con las asistencias.
+  const faltaron = [...L.values()].filter((l) => !ya.has(l.persona) && !l.primeraAsistencia && pasa(l, f)).flatMap((l): Ficha[] => {
     const u = ultima.get(l.persona), op = opp.get(l.persona);
-    if (!u || (u.inicio ?? u.fecha) > ahora) return [];
+    if (!u || !enRango(u.fecha, from, to) || (u.inicio ?? u.fecha) > ahora) return [];
     return [{ persona: l.persona, contact_id: u.contact_id, nombre: op?.nombre ?? "Sin nombre", tier: l.tier ?? "Sin dato", closer: u.closer ?? "Sin closer", dia: u.fecha, salida: "novino", etapa: op?.etapa ?? null, abierta: op?.status === "open", motivo: "", duda: false }];
   });
   return [...faltaron, ...vinieron.map((x): Ficha => ({ persona: x.persona, contact_id: x.contact_id, nombre: x.nombre, tier: x.tier, closer: x.closer, dia: x.dia, salida: x.compro ? "cliente" : x.oferta ? "nocompro" : "sinoferta", etapa: x.etapa, abierta: x.abierta, motivo: x.objeciones.join(", "), duda: x.soloHoja && !x.compro }))];

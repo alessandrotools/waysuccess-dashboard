@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { rpcReintento, supabase } from "../../lib/supabase";
 import { PLAN, TIERS, useTier, type Plan } from "../../lib/oferta";
+import { diasEntre } from "../../lib/metricas";
 import { Panel, Seg, Tabla, TierDe, num, pct } from "../ui";
 import type { Agenda, Datos, Llamada, Tramo } from "./ControlDiario";
 
@@ -250,10 +251,10 @@ function Ficha({ p, d, g, dia, recargar }: { p: string; d: Datos; g: DatosGestio
 
 // ───────── Qué trae cada anuncio a la llamada ─────────
 interface Origen { fuente: string; anuncio: string; llamadas: number; asistio: number; no_vino: number; oferta: number; oferta_sin_dato: number; cierres: number; dfy: number; objeciones: { o: string; n: number }[] | null }
-export function PorOrigen({ dia, reloadKey }: { dia: string; reloadKey: number }) {
+export function PorOrigen({ from, to, reloadKey }: { from: string; to: string; reloadKey: number }) {
   const [rows, setRows] = useState<Origen[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { let vivo = true; rpcReintento<Origen[]>("com_por_origen", { p_dia: dia }).then(({ data, error }) => { if (vivo) { setRows(data); setErr(error?.message ?? null); } }); return () => { vivo = false; }; }, [dia, reloadKey]);
+  useEffect(() => { let vivo = true; rpcReintento<Origen[]>("com_por_origen", { p_dia: to, p_dias: diasEntre(from, to) }).then(({ data, error }) => { if (vivo) { setRows(data); setErr(error?.message ?? null); } }); return () => { vivo = false; }; }, [from, to, reloadKey]);
   if (err) return <p className="error">Error: {err}</p>;
   if (!rows) return <div className="vacio">Cargando…</div>;
   const suma = (xs: Origen[]) => xs.reduce((a, x) => ({ ...a, llamadas: a.llamadas + x.llamadas, asistio: a.asistio + x.asistio, no_vino: a.no_vino + x.no_vino, oferta: a.oferta + x.oferta, oferta_sin_dato: a.oferta_sin_dato + x.oferta_sin_dato, cierres: a.cierres + x.cierres, dfy: a.dfy + x.dfy }), { llamadas: 0, asistio: 0, no_vino: 0, oferta: 0, oferta_sin_dato: 0, cierres: 0, dfy: 0 });
@@ -266,7 +267,7 @@ export function PorOrigen({ dia, reloadKey }: { dia: string; reloadKey: number }
   ];
   return <>
     <div className="fila2 cd-fila">
-      <Panel titulo="Anuncios y orgánico" extra={<span className="muted">Últimos 30 días</span>}><Tabla rows={fuentes} cols={cols("Origen")} /></Panel>
+      <Panel titulo="Anuncios y orgánico"><Tabla rows={fuentes} cols={cols("Origen")} /></Panel>
       <Panel titulo="Por qué no compran" extra={<span className="muted">Una llamada puede tener más de un motivo</span>}><Tabla rows={obj} porPagina={8} vacio="Sin objeciones cargadas" cols={[{ k: "o", label: "Objeción", align: "l", get: (x) => x.o }, { k: "n", label: "Veces", get: (x) => num(x.n) }]} /></Panel>
     </div>
     <Panel titulo="Qué llega a la llamada con cada anuncio" extra={<span className="muted">Con menos de 20 asistencias es una señal, no una conclusión</span>}>

@@ -1,8 +1,7 @@
 // 29-12-2026 (Agustín): todas las llamadas grabadas con Fathom, por closer, con video y transcripción. Fuente: RPC com_grabaciones.
 import { useEffect, useMemo, useState } from "react";
 import { rpcReintento, supabase } from "../../lib/supabase";
-import { addDays, iso } from "../../lib/format";
-import { Panel, Seg, Tabla, ghlContacto, num, pct } from "../ui";
+import { Panel, Tabla, ghlContacto, num, pct } from "../ui";
 
 export interface Grabacion { id: string; persona: string; titulo: string | null; share_url: string | null; inicio: string; contact_id: string | null; cita_id: string | null; estado: string; texto: boolean; minutos: number | null; nombre: string | null }
 interface Falta { id: string; contact_id: string | null; nombre: string; inicio: string; closer: string }
@@ -15,8 +14,7 @@ const fh = (s: string | null) => (s ? new Date(s).toLocaleString("es", { timeZon
 const Lead = ({ id, nombre }: { id: string | null; nombre: string | null }) => { const u = ghlContacto(id); return u ? <a href={u} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{nombre || "—"}</a> : <>{nombre || "—"}</>; };
 const enlace = (t: string) => `${location.origin}/#fathom=${t}`;
 
-export function Grabaciones({ dia, reloadKey }: { dia: string; reloadKey: number }) {
-  const [dias, setDias] = useState<"7" | "30">("7");
+export function Grabaciones({ from, to, reloadKey }: { from: string; to: string; reloadKey: number }) {
   const [closer, setCloser] = useState("");
   const [d, setD] = useState<DatosGrabaciones | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -25,9 +23,9 @@ export function Grabaciones({ dia, reloadKey }: { dia: string; reloadKey: number
   const [copiado, setCopiado] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
-    rpcReintento<DatosGrabaciones>("com_grabaciones", { p_from: iso(addDays(new Date(`${dia}T12:00:00`), -(Number(dias) - 1))), p_to: dia }).then(({ data, error }) => { if (vivo) { setErr(error?.message ?? null); if (data) setD(data); } });
+    rpcReintento<DatosGrabaciones>("com_grabaciones", { p_from: from, p_to: to }).then(({ data, error }) => { if (vivo) { setErr(error?.message ?? null); if (data) setD(data); } });
     return () => { vivo = false; };
-  }, [dia, dias, reloadKey, n]);
+  }, [from, to, reloadKey, n]);
   const con = useMemo(() => (d?.grabaciones ?? []).filter((x) => x.estado !== "sin_lead" && (!closer || x.persona === closer)), [d, closer]);
   const otras = (d?.grabaciones ?? []).filter((x) => x.estado === "sin_lead" && (!closer || x.persona === closer));
   const faltan = (d?.faltan ?? []).filter((x) => !closer || x.closer === closer);
@@ -46,7 +44,6 @@ export function Grabaciones({ dia, reloadKey }: { dia: string; reloadKey: number
   return (
     <>
       <div className="gr-filtros">
-        <Seg label="Período" value={dias} onChange={setDias} options={[["7", "7 días"], ["30", "30 días"]] as const} />
         <select value={closer} onChange={(e) => setCloser(e.target.value)} aria-label="Closer"><option value="">Todos los closers</option>{d.closers.map((c) => <option key={c.persona}>{c.persona}</option>)}</select>
       </div>
       {err && <p className="error">Error: {err}</p>}
@@ -60,7 +57,7 @@ export function Grabaciones({ dia, reloadKey }: { dia: string; reloadKey: number
         ]} />
       </Panel>
       <Panel titulo={`Llamadas grabadas · ${con.length}`} extra={<span className="muted">Toca una para leer la transcripción</span>}>
-        <Tabla rows={con} porPagina={20} onRow={setAbierta} buscar={(x) => `${x.nombre ?? ""} ${x.persona} ${x.titulo ?? ""}`} vacio="Todavía no llegó ninguna grabación" cols={[
+        <Tabla rows={con} porPagina={20} onRow={setAbierta} buscar={(x) => `${x.nombre ?? ""} ${x.persona} ${x.titulo ?? ""}`} vacio="Sin grabaciones en estas fechas" cols={[
           { k: "f", label: "Llamada", align: "l", get: (x) => fh(x.inicio) },
           { k: "n", label: "Lead", align: "l", get: (x) => <Lead id={x.contact_id} nombre={x.nombre} /> },
           { k: "c", label: "Closer", align: "l", get: (x) => x.persona },

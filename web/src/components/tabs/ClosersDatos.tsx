@@ -2,8 +2,8 @@
 // Fuentes: RPC com_closers_datos(p_from, p_to) y com_seguimientos(). Solo lectura: se corrige en el CRM o abriendo el día en «El día».
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { rpcReintento } from "../../lib/supabase";
-import { addDays, iso } from "../../lib/format";
 import { ORDEN, useTier } from "../../lib/oferta";
+import { META } from "./Gestion";
 import { TierDe, Kpi, Panel, Seg, Tabla, fecha, ghlContacto, money, num, pct } from "../ui";
 
 interface Persona {
@@ -43,8 +43,6 @@ const RES: Record<Persona["resultado"], [string, string]> = {
 const GRUPO: Record<Seguimiento["grupo"], string> = { p5: "P5 y reservas", segunda: "Segunda llamada", p3: "P3", rescate: "Rescate socio" };
 const POR_DIA = 12; // tope diario por closer: 1 hora a 5 minutos cada uno
 
-const hoyChile = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
-const mas = (d: string, n: number) => iso(addDays(new Date(`${d}T12:00:00`), n));
 const unicos = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "es"));
 const Lead = ({ x }: { x: { contact_id: string | null; nombre: string } }) => { const u = ghlContacto(x.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{x.nombre}</a> : <>{x.nombre}</>; };
 const Frac = ({ a, b }: { a: number; b: number }) => (b ? <>{pct(a / b)} <span className="muted">{a}/{b}</span></> : <>—</>);
@@ -56,19 +54,7 @@ function Copiar({ texto, children }: { texto: () => string; children: ReactNode 
   return <button className="btn-filtros" onClick={() => navigator.clipboard.writeText(texto()).then(() => setSt("ok"), () => setSt("no")).finally(() => setTimeout(() => setSt(""), 1800))}>{st === "ok" ? "Copiado" : st === "no" ? "No se pudo copiar" : children}</button>;
 }
 
-type Periodo = "mes" | "ant" | "7" | "14" | "otro";
-function rango(p: Periodo, desde: string, hasta: string): [string, string] {
-  const h = hoyChile();
-  if (p === "mes") return [`${h.slice(0, 8)}01`, h];
-  if (p === "ant") { const fin = mas(`${h.slice(0, 8)}01`, -1); return [`${fin.slice(0, 8)}01`, fin]; }
-  if (p === "otro") return desde <= hasta ? [desde, hasta] : [hasta, desde];
-  return [mas(h, 1 - Number(p)), h];
-}
-
-export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrirDia: (d: string) => void }) {
-  const [per, setPer] = useState<Periodo>("mes");
-  const [desde, setDesde] = useState(() => `${hoyChile().slice(0, 8)}01`);
-  const [hasta, setHasta] = useState(hoyChile);
+export function ClosersDatos({ from, to, reloadKey, abrirDia }: { from: string; to: string; reloadKey: number; abrirDia: (d: string) => void }) {
   const [closer, setCloser] = useState("");
   const [fuente, setFuente] = useState("Ads"); // Ads por defecto: el dashboard se lee sin orgánico
   const [tier, setTier] = useState("");
@@ -78,7 +64,6 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
   const [d, setD] = useState<Datos | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
-  const [from, to] = rango(per, desde, hasta);
   useEffect(() => {
     let vivo = true;
     setCargando(true);
@@ -121,8 +106,6 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
   return (
     <>
       <div className="cd-filtros">
-        <Seg label="Período" value={per} onChange={setPer} options={[["mes", "Este mes"], ["ant", "Mes pasado"], ["7", "7 días"], ["14", "14 días"], ["otro", "Elegir"]]} />
-        {per === "otro" && <><input type="date" aria-label="Desde" value={desde} max={hoyChile()} onChange={(e) => e.target.value && setDesde(e.target.value)} /><input type="date" aria-label="Hasta" value={hasta} max={hoyChile()} onChange={(e) => e.target.value && setHasta(e.target.value)} /></>}
         <Lista label="Closer" value={closer} onChange={setCloser} opciones={unicos((d?.personas ?? []).map((x) => x.closer))} todos="Todos" />
         <Lista label="Origen" value={fuente} onChange={setFuente} opciones={unicos((d?.personas ?? []).map((x) => x.fuente))} todos="Todos" />
         <Lista label="Tier" value={tier} onChange={setTier} opciones={ORDEN} todos="Todos" />
@@ -134,11 +117,11 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
           <Kpi label="Personas citadas" value={num(t.personas)} sub={closer || "Todo el equipo"} />
           <Kpi label="Asistieron" value={num(t.vino)} sub={`${pct(t.vino + t.no ? t.vino / (t.vino + t.no) : null)} de las que tienen resultado`} />
           <Kpi label="Oferta" value={pct(t.vino ? t.oferta / t.vino : null)} sub={`${t.oferta} de ${t.vino} en el CRM · planilla ${t.hoja}`} />
-          <Kpi label="Ventas" value={nicho ? "—" : num(t.cierres)} sub={nicho ? "No se separan por nicho" : `Cobrado ${money(t.cobrado)}`} />
+          <Kpi label="Ventas" value={nicho ? "—" : num(t.cierres)} sub={nicho ? "No se separan por nicho" : `Cierre ${pct(t.vino ? t.cierres / t.vino : null)} · cobrado ${money(t.cobrado)}`} />
           <Kpi label="Datos por corregir" value={num(t.mal)} sub="Personas y ventas" tone={t.mal ? "alerta" : ""} />
           <Kpi label="Sin próxima fecha" value={num(t.sinFecha)} sub="Asistieron y siguen abiertas" tone={t.sinFecha ? "alerta" : ""} />
         </div>
-        <Panel titulo="Por closer" extra={<span className="muted">Al tocar un closer se filtra todo. Con menos de 20 asistencias no alcanza para comparar.</span>}>
+        <Panel titulo="Por closer" extra={<span className="muted">Al tocar un closer se filtra todo. Tasa de cierre = ventas del período sobre los que asistieron; meta {pct(META.cierre)}. Con menos de 20 asistencias no alcanza para comparar.</span>}>
           <Tabla rows={filas} porPagina={15} onRow={(x) => setCloser((c) => (c === x.closer ? "" : x.closer))} rowCls={(x) => (x.closer === closer ? "sel" : "")} cols={[
             { k: "c", label: "Closer", align: "l", get: (x) => <b>{x.closer}</b> },
             { k: "p", label: "Personas", get: (x) => num(x.personas) },
@@ -147,6 +130,7 @@ export function ClosersDatos({ reloadKey, abrirDia }: { reloadKey: number; abrir
             { k: "h", label: "Ofertas en planilla", get: (x) => <span className={x.hoja > x.oferta ? "cd-falta" : ""}>{num(x.hoja)}</span> },
             { k: "d", label: "Descalificó", get: (x) => num(x.descal) },
             { k: "v", label: "Ventas", get: (x) => (nicho ? "—" : num(x.cierres)) },
+            { k: "tc", label: "Tasa de cierre", get: (x) => (nicho ? "—" : <Frac a={x.cierres} b={x.vino} />) },
             { k: "$", label: "Cobrado", get: (x) => (nicho ? "—" : money(x.cobrado)) },
             { k: "f", label: "Sin próxima fecha", get: (x) => num(x.sinFecha) },
             { k: "m", label: "Por corregir", get: (x) => <span className={x.mal ? "cd-falta" : ""}>{num(x.mal)}</span> },

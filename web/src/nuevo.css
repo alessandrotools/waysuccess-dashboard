@@ -170,12 +170,12 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 .fl-grupo, .fl-fechas { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; } .fl-grupo { margin-left: auto; }
 .fl-fechas input { font: inherit; font-size: 13.5px; height: 36px; padding: 0 10px; border: 1px solid var(--axis); border-radius: 8px; background: #fff; color: var(--text); color-scheme: light; }
 .metas { list-style: none; margin: 0; padding: 0; }
-.metas li { --c: var(--text); display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(0, 2.2fr) 82px minmax(190px, 1.3fr); gap: 4px 20px; align-items: center; padding: 13px 0; border-top: 1px solid var(--border); }
+.metas li { --c: var(--text); display: grid; grid-template-columns: 170px 150px minmax(0, 1fr) minmax(260px, 1.15fr); gap: 4px 20px; align-items: center; padding: 13px 0; border-top: 1px solid var(--border); }
 .metas li:first-child { border-top: 0; padding-top: 4px; }
 .metas .m-mal { --c: var(--rojo); } .metas .m-ok { --c: var(--verde); } .metas .m-ojo { --c: #9a6700; }
 .m-n b { display: block; font-size: 16px; font-weight: 700; } .m-n span { font-size: 14px; color: var(--text-2); } .m-n strong { color: var(--text); font-weight: 700; }
 .m-b { position: relative; height: 14px; border-radius: 4px; background: #dbe3e6; } .m-b i { display: block; height: 100%; border-radius: 4px; background: var(--c); } .m-b u { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--text); border-radius: 2px; }
-.m-p { font-size: 32px; line-height: 1; font-weight: 800; font-stretch: 70%; color: var(--c); text-align: right; }
+.m-p { font-size: 32px; line-height: 1; font-weight: 800; font-stretch: 70%; color: var(--c); white-space: nowrap; } .m-b.nada { visibility: hidden; }
 .m-f { font-size: 14px; color: var(--text-2); } .m-f .link { display: block; padding: 2px 0 0; font-size: 13.5px; }
 @media (prefers-reduced-motion: reduce) { .fi { transition: none; } }
 
@@ -199,7 +199,7 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
   .app { display: block; padding-bottom: 66px; }
   .menu { position: static; height: auto; padding: 12px 14px 4px; display: block; }
   .barra-2 > .seg { flex: 1 1 100%; } .barra-2 > .seg button { flex: 1; padding: 8px 4px; } .barra-2 > .fl { flex: 1 1 100%; max-width: none; } .fl { height: 40px; } .fl-grupo { margin: 0; width: 100%; flex-wrap: nowrap; } .fl-grupo .fl { flex: 1 1 0; min-width: 0; font-size: 13px; padding: 0 24px 0 10px; background-position: right 9px center; } .fl-grupo .link { flex: none; padding: 0 2px; } .fl-fechas { width: 100%; flex-wrap: nowrap; } .fl-fechas input { flex: 1; min-width: 0; }
-  .metas li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; } .metas .m-b { grid-column: 1 / -1; grid-row: 2; } .metas .m-f { grid-column: 1 / -1; }
+  .metas li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; } .metas .m-b { grid-column: 1 / -1; grid-row: 2; } .metas .m-b.nada { display: none; } .metas .m-f { grid-column: 1 / -1; }
   .menu .marca { padding: 2px 0; display: inline-block; } .logo { width: 92px; }
   .menu .cuenta { display: inline-flex; float: right; gap: 12px; padding: 0; } .menu .cuenta span { display: none; }
   .menu nav { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--axis); display: flex; overflow-x: auto; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); gap: 0; }
