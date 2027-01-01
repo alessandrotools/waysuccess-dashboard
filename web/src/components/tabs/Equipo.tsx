@@ -94,7 +94,7 @@ function Setters({ from, to, reloadKey, f }: { from: string; to: string; reloadK
         <Panel titulo="Por setter"><Tabla rows={datos.filas.filter((x) => x.grupo === "setter")} cols={colsGrupo("Setter")} /></Panel>
         <Panel titulo="Por ingreso declarado"><Tabla rows={datos.filas.filter((x) => x.grupo === "tier").sort((a, b) => a.clave.localeCompare(b.clave))} cols={colsGrupo("Grupo")} /></Panel>
       </div>
-      <Panel className="lleno" titulo={`Agendas sin contactar · ${pend.length}`} extra={<span className="muted">Etapa “Agenda Contactada” del pipeline de Venta · desde {datos.desde}</span>}>
+      <Panel className="lleno" titulo={`Agendas sin contactar · ${pend.length}`} extra={<span className="muted">Nadie las pasó a “Intento de Triaje” ni a “Llamada Confirmada” · desde {datos.desde}</span>}>
         <Tabla
           rows={pend}
           porPagina={8}

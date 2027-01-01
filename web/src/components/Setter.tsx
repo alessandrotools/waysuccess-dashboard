@@ -7,7 +7,7 @@ const ghl = (contactId: string | null) => (contactId ? `https://app.gohighlevel.
 const hora = (s: string) =>
   new Date(s).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-// Trabajo de la setter: etapa "Agenda Contactada" del pipeline de Venta.
+// Trabajo de la setter: de «Nueva Oportunidad» a «Intento de Triaje» o «Llamada Confirmada» en el pipeline de Venta.
 export function Setter({ from, to, reloadKey }: { from: string; to: string; reloadKey: number }) {
   const [data, setData] = useState<SetterData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,13 +36,13 @@ export function Setter({ from, to, reloadKey }: { from: string; to: string; relo
   const kpis: [string, string, string?, string?][] = t
     ? [
         ["Sin contactar ahora", num(pendientes.length), `${num(porVenir)} con la llamada por venir · ${num(pendientes.length - porVenir)} ya pasó`,
-          "Agendas abiertas en Triaje o Agenda que todavía no pasaron a “Agenda Contactada”. No depende del período."],
+          "Agendas abiertas en “Nueva Oportunidad” o “Intento de Triaje” que nadie movió desde que entraron. No depende del período."],
         ["Contactadas", pct(ratio(t.contactadas, t.agendas), 0), `${num(t.contactadas)} de ${num(t.agendas)} agendas del período`,
-          "Agendas con llamada válida reservadas en el período que pasaron por “Agenda Contactada” o “Llamada Confirmada”."],
+          "Agendas con llamada válida reservadas en el período que alguien pasó a “Intento de Triaje” o “Llamada Confirmada”."],
         ["Contactadas antes de la llamada", pct(ratio(t.contactadas_antes, t.agendas), 0), `${num(t.contactadas_antes)} agendas`,
           "Contactadas antes de la hora de la llamada ÷ agendas del período."],
         ["Tiempo hasta el contacto", tiempo(t.mediana_min), `Mediana · el 90% en menos de ${tiempo(t.p90_min)}`,
-          "Desde que la oportunidad entró en “Agenda” hasta que pasó a “Agenda Contactada” (hora exacta de GHL). Se mide desde el 26-10."],
+          "Desde que entró la agenda hasta que alguien la pasó a “Intento de Triaje” o “Llamada Confirmada” (hora exacta de GHL). Se mide desde el 26-10."],
         ["Show rate contactadas", pct(ratio(t.asist_contactadas, t.pasadas_contactadas), 0),
           `${num(t.asist_contactadas)} de ${num(t.pasadas_contactadas)} · sin contactar ${pct(ratio(t.asist_no_contactadas, t.pasadas_no_contactadas), 0)} (${num(t.asist_no_contactadas)} de ${num(t.pasadas_no_contactadas)})`,
           "Asistencia de las llamadas que ya pasaron, separando las agendas contactadas de las que no."],
@@ -55,7 +55,7 @@ export function Setter({ from, to, reloadKey }: { from: string; to: string; relo
       <section className="card table-card" aria-busy={loading}>
         <div className="table-head">
           <h2 className="section-title">Setter · contacto de agendas</h2>
-          <span className="muted">Etapa “Agenda Contactada” del pipeline de Venta · agendas que entraron desde el 26-10, por fecha de entrada a Agenda</span>
+          <span className="muted">Pipeline de Venta · agendas que entraron desde el 26-10, por fecha de entrada</span>
         </div>
         <section className="kpis">
           {kpis.map(([label, value, sub, help]) => (

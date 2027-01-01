@@ -9,6 +9,7 @@ import { Candidatos, FormAgenda, FormLlamada, META, MiCorreccion, PorOrigen, Rev
 import { ClosersDatos, Seguimientos } from "./ClosersDatos";
 import { Grabaciones, type DatosGrabaciones } from "./Grabaciones";
 import { MetasMes } from "./MetasMes";
+import { EnVivo } from "./EnVivo";
 import { diasEntre, enRango, esNicho, ganadas, semanas, type DashDatos } from "../../lib/metricas";
 import { FichaProtocolo, Protocolos, medir } from "./Protocolos";
 
@@ -55,12 +56,12 @@ const Frac = ({ a, b, meta }: { a: number; b: number; meta?: number }) => {
   return <span className={meta != null && v != null ? (v >= meta ? "cd-ok" : "cd-mal") : ""}>{b ? <>{pct(v)} <span className="muted">{a}/{b}</span></> : "—"}</span>;
 };
 
-type Vista = "dia" | "grabaciones" | "closers" | "seguimientos" | "protocolos" | "revisar" | "uno" | "origen" | "candidatos";
-const VISTAS: [Vista, string][] = [["dia", "Resumen"], ["grabaciones", "Grabaciones"], ["closers", "Closers y datos"], ["seguimientos", "Seguimientos"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
+type Vista = "vivo" | "dia" | "grabaciones" | "closers" | "seguimientos" | "protocolos" | "revisar" | "uno" | "origen" | "candidatos";
+const VISTAS: [Vista, string][] = [["vivo", "En vivo"], ["dia", "Resumen"], ["grabaciones", "Grabaciones"], ["closers", "Closers y datos"], ["seguimientos", "Seguimientos"], ["protocolos", "Cómo levantar cada métrica"], ["revisar", "Revisar llamadas"], ["uno", "1 a 1"], ["origen", "Anuncios y objeciones"], ["candidatos", "Candidatos"]];
 const CON_PERIODO: Vista[] = ["dia", "grabaciones", "closers", "origen", "uno"]; // las demás miran siempre hasta hoy
 
 export function ControlDiario({ from, to, periodo, elegir, reloadKey: rk, o, datos, alCargar }: { from: string; to: string; periodo: ReactNode; elegir: (a: string, b?: string) => void; reloadKey: number; o: DatosOferta | null; datos: DashDatos | null; alCargar: () => void }) {
-  const [vista, setVista] = useState<Vista>(() => { const v = new URLSearchParams(location.search).get("vista"); return VISTAS.find(([k]) => k === v)?.[0] ?? "dia"; });
+  const [vista, setVista] = useState<Vista>(() => { const q = new URLSearchParams(location.search), v = q.get("vista"); return VISTAS.find(([k]) => k === v)?.[0] ?? (q.get("dia") ? "dia" : "vivo"); }); // un enlace viejo a un día abre ese día
   const [n, setN] = useState(0);
   const [carga, setCarga] = useState<Llamada | null>(null);
   const [agenda, setAgenda] = useState<Agenda | null>(null);
@@ -159,11 +160,12 @@ export function ControlDiario({ from, to, periodo, elegir, reloadKey: rk, o, dat
         {conPeriodo && unDia && <button className="btn-filtros" onClick={() => mover(-1)} aria-label="Día anterior">‹</button>}
         <h1>{conPeriodo ? titulo : VISTAS.find(([k]) => k === vista)?.[1]}</h1>
         {conPeriodo && unDia && <button className="btn-filtros" onClick={() => mover(1)} disabled={esHoy} aria-label="Día siguiente">›</button>}
-        <span className="muted">{cargando ? "Cargando…" : `Hora de Chile · GHL al ${diaHora(d?.sync_ghl ?? null)}`}</span>
+        <span className="muted">{cargando ? "Cargando…" : vista === "vivo" ? "Hora de Chile · se actualiza solo cada minuto" : `Hora de Chile · GHL al ${diaHora(d?.sync_ghl ?? null)}`}</span>
       </div>
       {err && <p className="error">Error: {err}</p>}
-      {manager && <Seg label="Vista" className="seg-grande" value={vista} onChange={setVista} options={VISTAS} />}
+      {d && <Seg label="Vista" className="seg-grande" value={manager || vista === "vivo" ? vista : "dia"} onChange={setVista} options={manager ? VISTAS : VISTAS.slice(0, 2)} />}
       {!d ? (!cargando && !err && <div className="vacio">Sin acceso a esta sección.</div>)
+        : vista === "vivo" ? <EnVivo recarga={n} cargar={setCarga} />
         : manager && vista !== "dia" ? (vista === "grabaciones" ? <Grabaciones from={desde} to={dia} reloadKey={reloadKey} /> : vista === "closers" ? <ClosersDatos from={desde} to={dia} reloadKey={reloadKey} abrirDia={(x) => { elegir(x); setVista("dia"); }} /> : vista === "seguimientos" ? <Seguimientos reloadKey={reloadKey} /> : vista === "protocolos" ? <>{rompiendo}<Protocolos metricas={metricas} abrir={setProt} /></> : vista === "origen" ? <PorOrigen from={desde} to={dia} reloadKey={reloadKey} /> : !g ? <div className="vacio">Cargando…</div>
           : vista === "revisar" ? <Revisar g={g} recargar={recargar} /> : vista === "uno" ? <UnoAUno d={d} g={g} dia={dia} recargar={recargar} /> : <Candidatos g={g} recargar={recargar} />)
         : <>
@@ -238,9 +240,9 @@ export function ControlDiario({ from, to, periodo, elegir, reloadKey: rk, o, dat
             { k: "t", label: "Nota para el closer", align: "l", cls: () => "cd-obj", get: (x) => x.nota ?? "—" },
           ]} />
         </Panel>
-        {carga && <FormLlamada x={carga} plan={o?.cargas.find((c) => c.id === carga.id)?.plan ?? null} onClose={() => setCarga(null)} alGuardar={recargar} />}
         {agenda && <FormAgenda x={agenda} onClose={() => setAgenda(null)} alGuardar={recargar} />}
       </>}
+      {carga && <FormLlamada x={carga} plan={o?.cargas.find((c) => c.id === carga.id)?.plan ?? null} onClose={() => setCarga(null)} alGuardar={recargar} />}
       {prot && d && <FichaProtocolo clave={prot} m={metricas.find((x) => x.clave === prot)} onClose={cerrarProt} />}
     </div>
   );

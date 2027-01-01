@@ -154,7 +154,7 @@ export function Comercial({ from, to, reloadKey }: { from: string; to: string; r
           sub: data?.setter?.agendas
             ? `${pct(ratio(data.setter.contactadas_antes, data.setter.agendas), 0)} contactadas antes de la llamada · ${num(data.setter.sin_contactar_ahora)} sin contactar`
             : `Se mide desde el ${data?.setter?.desde?.split("-").reverse().slice(0, 2).join("/") ?? "26/10"}`,
-          help: "Mediana desde que la oportunidad entra en “Agenda” hasta “Agenda Contactada”." },
+          help: "Mediana desde que entra la agenda hasta que alguien la pasa a “Intento de Triaje” o “Llamada Confirmada”." },
         { label: "Ofertas", value: num(t.ofertas), sub: `${pct(ratio(t.ofertas, t.asistencias), 0)} de las asistencias`, help: "Asistencias con “¿Se realizó la oferta?” = Sí." },
       ]
     : [];

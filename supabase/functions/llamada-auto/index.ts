@@ -43,7 +43,12 @@ const OFERTA_GHL: Record<string, string> = { DFY: "DFY $30k", JessiK: "JessiK $1
 const RAZONES = ["Capacidad de pago", "Socio / pareja", "Contrato", "Está viendo otras opciones", "Confianza en la empresa", "Logístico",
   "Tiene que pensarlo", "Quiere hacerlo después", "No toma decisiones en caliente", "Confianza en Ale", "Confianza en el vehículo",
   "Capacidad de él mismo", "Caro", "Confianza en el closer", "Malas experiencias", "Miedo al éxito", "Ghosteó", "Lo quiere hacer por su cuenta"];
-const ETAPAS_PREVIAS = new Set(["Triaje", "Agenda", "Agenda Contactada", "Llamada Confirmada", "Reagenda"]);
+const ETAPAS_PREVIAS = new Set([
+  "ec4d462e-1cef-4e90-8e92-2283351a34aa", // Nueva Oportunidad (antes «Triaje»)
+  "5414ec3b-5628-4704-bdfb-c10de37c4fa6", // Intento de Triaje (antes «Agenda»)
+  "a6f8eec7-5992-422a-8165-8d469bdef2b9", // Llamada Confirmada
+  "5be38ee4-7905-441e-8c27-f241c0673fec", // Reagenda
+]); // por ID: los nombres cambian en GHL (01-01-2027)
 const ETAPAS_DESTINO: Record<string, string> = {
   "P1 - No tiene interés en este momento": "08400d43-c052-4aa0-95d1-0d701c97face",
   "P3 - Interés pero no puede ahora": "00c394aa-2278-431d-a964-9883ddd52b6a",
@@ -193,7 +198,7 @@ async function escribir(job: any, opp: any, ia: any, doc: any) {
   if (cf.length) body.customFields = cf;
   const etapaActual = (await nombresEtapas()).get(opp.pipelineStageId) ?? "";
   const destino = ETAPAS_DESTINO[ia.etapa_sugerida];
-  if (opp.status === "open" && destino && ETAPAS_PREVIAS.has(etapaActual) && ["Seguimiento", "No le interesa", "No califica"].includes(ia.resultado)) {
+  if (opp.status === "open" && destino && ETAPAS_PREVIAS.has(opp.pipelineStageId) && ["Seguimiento", "No le interesa", "No califica"].includes(ia.resultado)) {
     body.pipelineStageId = destino;
     cambios["Etapa"] = `${etapaActual} → ${ia.etapa_sugerida}`;
   }

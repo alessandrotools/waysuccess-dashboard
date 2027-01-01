@@ -222,3 +222,27 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
   .cd > .seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; } .cd > .seg button { flex: none; }
   .fi { width: 25px; height: 25px; } .tb-d { bottom: 74px; padding: 14px; }
 }
+
+/* ── Comercial · En vivo (01-01-2027) ── */
+.cd > .viejo { margin: 0; padding: 12px 16px; display: block; }
+.ev-ahora { --f: var(--verde); background: var(--f); color: #fff; border-radius: 12px; padding: 18px 22px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: end; }
+.ev-ahora.mal { --f: var(--rojo); } .ev-ahora.ojo { --f: var(--ambar); color: #0d1b20; }
+.ev-ahora h2 { margin: 0; font-size: clamp(24px, 3vw, 34px); line-height: 1.05; font-weight: 800; font-stretch: 78%; color: inherit; grid-column: 1 / -1; }
+.ev-ahora p { margin: 0; font-size: 16px; color: inherit; } .ev-ahora a { color: inherit; font-weight: 700; text-decoration: underline; }
+.ev-ahora small { font-size: 13px; color: inherit; }
+.ev-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.ev-col { display: grid; gap: 14px; min-width: 0; }
+.ev-li { list-style: none; margin: 0; padding: 0; }
+.ev-li li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.ev-li li:first-child { border-top: 0; }
+.ev-li strong { font-variant-numeric: tabular-nums; font-size: 15px; }
+.ev-li a { font-weight: 600; color: var(--text); } .ev-li div { min-width: 0; overflow-wrap: anywhere; }
+.ev-li small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.ev-li li > span { text-align: right; font-size: 14px; }
+.ev-res { font: inherit; font-size: 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; min-height: 40px; cursor: pointer; color: var(--text); }
+.ev-res.cd-ok { color: var(--good); } .ev-res.cd-mal { color: var(--critical); } .ev-res.cd-falta { color: var(--warn); }
+@media (max-width: 900px) {
+  .ev-dos { grid-template-columns: minmax(0, 1fr); }
+  .ev-ahora { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .ev-li li { grid-template-columns: 92px minmax(0, 1fr) auto; gap: 10px; }
+}
