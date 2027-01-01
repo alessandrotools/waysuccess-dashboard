@@ -82,6 +82,8 @@ export function pasos(b: FilaEmbudo, m: { asistencia: number; oferta: number; ci
   return { xs, primero: peor?.k ?? null };
 }
 export const gastoDe = (o: DatosOferta | null, from: string, to: string) => (o?.gasto ? o.gasto.reduce((a, [d, u]) => a + (enRango(d, from, to) ? Number(u) : 0), 0) : null);
+/** 01-01-2027 (Agustín): la meta de agendas de ads cuenta TODAS las calificadas, también las de otro rubro. Sin tiers, agendasAds() sigue siendo solo del nicho. */
+export const CALIFICADAS = ORDEN;
 export const agendasAds = (o: DatosOferta | null, from: string, to: string, tiers = ["T1", "T2", "T3"]) => (o?.agendas_ads ? o.agendas_ads.reduce((a, [d, t, n]) => a + (enRango(d, from, to) && tiers.includes(t) ? n : 0), 0) : null);
 export const porSemana = (o: DatosOferta | null) => semanas(o?.agendas_ads?.some(([d]) => d >= "2026-10-19") ? "2026-10-19" : FECHA_INICIO_DATOS, hoyISO()).slice(-10)
   .map((s) => ({ x: s.label, T1: agendasAds(o, s.ini, s.fin, ["T1"]) ?? 0, T2: agendasAds(o, s.ini, s.fin, ["T2"]) ?? 0, T3: agendasAds(o, s.ini, s.fin, ["T3"]) ?? 0, otro: agendasAds(o, s.ini, s.fin, ["T4", "Fuera", "Sin dato"]) ?? 0 }));

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { rpcReintento } from "../../lib/supabase";
 import { addDays, iso } from "../../lib/format";
-import { PLAN, agendasAds, parteDelMes, useTier, type DatosOferta } from "../../lib/oferta";
+import { CALIFICADAS, PLAN, agendasAds, parteDelMes, useTier, type DatosOferta } from "../../lib/oferta";
 import { TierDe, Kpi, Panel, Seg, Tabla, dec, ghlContacto, money, num, pct } from "../ui";
 import { Candidatos, FormAgenda, FormLlamada, META, MiCorreccion, PorOrigen, Revisar, UnoAUno, useGestion } from "./Gestion";
 import { ClosersDatos, Seguimientos } from "./ClosersDatos";
@@ -119,12 +119,12 @@ export function ControlDiario({ from, to, periodo, elegir, reloadKey: rk, o, dat
   const hojaVieja = d ? !d.sync_hoja || +new Date(d.ahora) - +new Date(d.sync_hoja) > 36e5 * 24 : false;
 
   // Qué se rompió, en el orden en que se ataca: primero si el dato es confiable; después, la cadena de punta a punta.
-  // Agendas del nicho en el mes contra el plan (metas_mes). Enero sube por semana, no parejo.
-  const nicho = useMemo(() => {
+  // Agendas calificadas de ads en el mes, de todos los rubros, contra el plan (metas_mes). Enero sube por semana, no parejo.
+  const calificadas = useMemo(() => {
     const m = o?.metas.find((x) => x.mes.slice(0, 7) === dia.slice(0, 7)) ?? null;
-    return { van: agendasAds(o, `${dia.slice(0, 8)}01`, dia), meta: m?.agendas ?? null, toca: m ? Math.floor(m.agendas * parteDelMes(dia.slice(0, 7), +dia.slice(8))) : null };
+    return { van: agendasAds(o, `${dia.slice(0, 8)}01`, dia, CALIFICADAS), meta: m?.agendas ?? null, toca: m ? Math.floor(m.agendas * parteDelMes(dia.slice(0, 7), +dia.slice(8))) : null };
   }, [o, dia]);
-  const metricas = useMemo(() => (d ? medir(d, g, dia, nicho) : []), [d, g, dia, nicho]);
+  const metricas = useMemo(() => (d ? medir(d, g, dia, calificadas) : []), [d, g, dia, calificadas]);
   const roto = metricas.filter((x) => x.estado === "mal"), faltan = metricas.filter((x) => x.estado === "falta" || x.estado === "ver");
   const cerrarProt = useCallback(() => setProt(null), []);
 

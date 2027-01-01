@@ -19,7 +19,7 @@ const r = (a: number, b: number) => (b > 0 ? a / b : null);
 const cuenta = (xs: { closer: string }[]) => Object.entries(xs.reduce<Record<string, number>>((m, x) => ({ ...m, [x.closer]: (m[x.closer] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(", ");
 
 /** Estado de las 11 métricas, en el orden en que conviene atacarlas: primero el dato, después la cadena de punta a punta. */
-export function medir(d: Datos, g: DatosGestion | null, dia: string, nicho: { van: number | null; meta: number | null; toca: number | null }): Metrica[] {
+export function medir(d: Datos, g: DatosGestion | null, dia: string, calificadas: { van: number | null; meta: number | null; toca: number | null }): Metrica[] {
   const sem = d.tramos.find((x) => x.tramo === "sem" && x.clave === "Total");
   const cl = d.tramos.filter((x) => x.tramo === "sem" && x.clave !== "Total");
   const por = (f: (t: Tramo) => [number, number]) => cl.map((t) => [t.clave, ...f(t)] as const).filter((x) => x[2] > 0).map(([c, a, b]) => `${c} ${a}/${b}`).join(", ");
@@ -48,7 +48,7 @@ export function medir(d: Datos, g: DatosGestion | null, dia: string, nicho: { va
   }
   pon("proxima_fecha", sf.length ? "mal" : "ok", num(sf.length), `${sf.length} ${sf.length === 1 ? "oportunidad" : "oportunidades"} sin próxima fecha`, "Asistieron en los últimos 14 días y siguen abiertas.", cuenta(sf));
   if (g) {
-    if (nicho.van != null && nicho.meta != null && nicho.toca != null) pon("agendas", nicho.van < nicho.toca ? "mal" : "ok", `${num(nicho.van)} de ${num(nicho.meta)}`, `${num(nicho.van)} agendas del nicho en el mes`, `A esta altura tocan ${num(nicho.toca)} para llegar a ${num(nicho.meta)}.`);
+    if (calificadas.van != null && calificadas.meta != null && calificadas.toca != null) pon("agendas", calificadas.van < calificadas.toca ? "mal" : "ok", `${num(calificadas.van)} de ${num(calificadas.meta)}`, `${num(calificadas.van)} agendas calificadas de ads en el mes`, `A esta altura tocan ${num(calificadas.toca)} para llegar a ${num(calificadas.meta)}.`);
     const vino = g.llamadas.filter((x) => x.resultado === "asistio"), obj = vino.filter((x) => x.objecion || x.cerro), sin = obj.filter((x) => /capacidad de pago|socio|no califica/i.test(x.objecion ?? ""));
     pon("calidad", obj.length < 10 ? "poco" : sin.length / obj.length > 0.1 ? "mal" : "ok", obj.length ? `${obj.length - sin.length} de ${obj.length} listos` : "—", `${sin.length} de ${obj.length} llegaron sin dinero o sin quien decide`, `Según la objeción cargada en 14 días. ${vino.length - obj.length} asistencias no la tienen.`, cuenta(sin));
   }

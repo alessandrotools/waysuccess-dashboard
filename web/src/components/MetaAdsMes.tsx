@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { rpcReintento, type ReportRow } from "../lib/supabase";
 import { iso, money, money0, num } from "../lib/format";
-import { agendasAds, gastoDe, parteDelMes, type DatosOferta } from "../lib/oferta";
+import { CALIFICADAS, agendasAds, gastoDe, parteDelMes, type DatosOferta } from "../lib/oferta";
 
 // Metas de ads del mes, copiadas de Proyecciones (artifact 1kQNgGyS…#marketing, doc area_marketing/AAAA-MM).
 // Semanas: S1 = 1–7, S2 = 8–14, S3 = 15–21, S4 = 22–28, S5 = 29 al fin de mes. Si cambian las proyecciones, cambiar acá.
@@ -52,17 +52,17 @@ function Barra({ titulo, real, meta, ritmo, fmt, detalle }: { titulo: string; re
   );
 }
 
-// Desde enero la meta es de agendas del nicho y sale de la base (metas_mes), con el ritmo semanal del plan.
+// Desde enero la meta sale de la base (metas_mes), con el ritmo semanal del plan. 01-01 (Agustín): cuentan todas las calificadas, no solo las del nicho.
 export function MetaAdsMes({ reloadKey, o }: { reloadKey: number; o: DatosOferta | null }) {
   const hoy = iso(new Date()), ym = hoy.slice(0, 7), m = o?.metas.find((x) => x.mes.slice(0, 7) === ym);
   if (!m) return <MetaCalificadas reloadKey={reloadKey} o={o} />;
-  const ini = `${ym}-01`, parte = parteDelMes(ym, +hoy.slice(8)), van = agendasAds(o, ini, hoy) ?? 0, gasto = gastoDe(o, ini, hoy) ?? 0;
+  const ini = `${ym}-01`, parte = parteDelMes(ym, +hoy.slice(8)), van = agendasAds(o, ini, hoy, CALIFICADAS) ?? 0, nicho = agendasAds(o, ini, hoy) ?? 0, gasto = gastoDe(o, ini, hoy) ?? 0;
   const t = (x: string) => num(agendasAds(o, ini, hoy, [x]) ?? 0), rest = Math.max(1, new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate() - +hoy.slice(8) + 1), faltan = Math.max(0, m.agendas - van);
   return (
     <section className="card meta-mes">
       <div className="meta-cab"><h2 className="section-title">Meta de {new Date().toLocaleString("es", { month: "long" })} · Ads</h2></div>
-      <Barra titulo="Agendas del nicho" real={van} meta={m.agendas} ritmo={m.agendas * parte} fmt={(n) => num(Math.round(n))} detalle={`T1 ${t("T1")} · T2 ${t("T2")} · T3 ${t("T3")} · faltan ${num(faltan)} en ${rest} días → ${(faltan / rest).toFixed(1)}/día`} />
-      <Barra titulo="Inversión" real={gasto} meta={m.inversion} ritmo={m.inversion * parte} fmt={(n) => money0(n)} detalle={`Costo por agenda del nicho ${van ? money(gasto / van) : "—"} · meta ≤ ${money(m.costo_agenda)}`} />
+      <Barra titulo="Agendas calificadas" real={van} meta={m.agendas} ritmo={m.agendas * parte} fmt={(n) => num(Math.round(n))} detalle={`Del nicho ${num(nicho)} (T1 ${t("T1")} · T2 ${t("T2")} · T3 ${t("T3")}) · fuera del nicho ${num(van - nicho)} · faltan ${num(faltan)} en ${rest} días → ${(faltan / rest).toFixed(1)}/día`} />
+      <Barra titulo="Inversión" real={gasto} meta={m.inversion} ritmo={m.inversion * parte} fmt={(n) => money0(n)} detalle={`Costo por calificada ${van ? money(gasto / van) : "—"} · meta ≤ ${money(m.costo_agenda)} · del nicho ${nicho ? money(gasto / nicho) : "—"}`} />
     </section>
   );
 }

@@ -1,9 +1,9 @@
 // 31-12-2026 (Agustín: «no entiendo estos números»): el número grande es el dato real y la meta va al lado. Antes el grande era «cuánto llevamos de la meta» y
 // diciembre se comparaba con enero. Sigue el período elegido: el mes contra su meta, un día o una semana contra su parte, y sin metas cargadas solo las tasas.
-// Mismas cuentas que Inicio: clientes y vendido de todos los rubros; asistencia, oferta y cierre, personas del nicho.
+// Mismas cuentas que Inicio: clientes, vendido y agendas calificadas de todos los rubros; asistencia, oferta y cierre, personas del nicho.
 import { useMemo, type ReactNode } from "react";
 import { FILTROS_VACIOS, enRango, esNicho, ganadas, type DashDatos } from "../../lib/metricas";
-import { TASAS, agendasAds, embudo, fichas, gastoDe, metaPeriodo, type DatosOferta } from "../../lib/oferta";
+import { CALIFICADAS, TASAS, agendasAds, embudo, fichas, gastoDe, metaPeriodo, type DatosOferta } from "../../lib/oferta";
 import { Panel, money, num, pct } from "../ui";
 
 interface Fila { k: string; titulo: string; meta: string; va: string; llena: number | null; marca: number | null; tono: string; detalle: ReactNode; clave: string }
@@ -28,11 +28,11 @@ export function MetasMes({ d, o, from, to, nombre, vendidoMeta, abrir }: { d: Da
     };
     const won = ganadas(d).filter((y) => enRango(y.fecha_cierre, from, to)), tier = new Map((o?.tiers ?? []).flatMap((y) => [[y[0], y[2]], [y[1], y[2]]] as [string, string][]));
     const delNicho = won.filter((y) => esNicho(tier.get(y.contact_id ?? "") ?? tier.get(y.persona))).length, resto = won.length - delNicho;
-    const ag = agendasAds(o, from, to), gasto = gastoDe(o, from, to), usd = mp ? (vendidoMeta?.mes.slice(0, 7) === from.slice(0, 7) ? vendidoMeta.usd : Number(mp.m.vendido) || null) : null;
+    const ag = agendasAds(o, from, to, CALIFICADAS), agNicho = agendasAds(o, from, to) ?? 0, gasto = gastoDe(o, from, to), usd = mp ? (vendidoMeta?.mes.slice(0, 7) === from.slice(0, 7) ? vendidoMeta.usd : Number(mp.m.vendido) || null) : null;
     const filas = [
       suma("clientes", "Clientes", t.cierres_totales, mp?.m.clientes ?? null, "cierre", num, (q) => n1(q, "cliente", "clientes"), !won.length ? "" : resto ? `${num(delNicho)} del nicho y ${num(resto)} de otro rubro o sin rubro cargado.` : "Todos del nicho."),
       suma("vendido", "Vendido", t.vendido, usd, "cierre", money, money, `Cobrado ${money(t.cobrado_total)}.`),
-      ag != null ? suma("agendas", "Agendas del nicho", ag, mp?.m.agendas ?? null, "agendas", num, (q) => n1(q, "agenda", "agendas"), ag && gasto ? `De anuncios, a ${money(gasto / ag)} cada una.` : "De anuncios.") : null,
+      ag != null ? suma("agendas", "Agendas calificadas", ag, mp?.m.agendas ?? null, "agendas", num, (q) => n1(q, "agenda", "agendas"), `De anuncios${ag && gasto ? `, a ${money(gasto / ag)} cada una` : ""}.${ag ? ` ${num(agNicho)} del nicho y ${num(ag - agNicho)} fuera del nicho.` : ""}`) : null,
       tasa("asistencia", "Asistencia", vino, xs.length, Number(T.asistencia), "Vinieron", "No hubo llamadas del nicho en estas fechas."),
       tasa("oferta", "Oferta", oferta, vino, Number(T.oferta), "La recibieron", "Nadie del nicho asistió en estas fechas."),
       tasa("cierre", "Cierre", compro, vino, Number(T.cierre), "Compraron", "Nadie del nicho asistió en estas fechas."),
@@ -52,7 +52,7 @@ export function MetasMes({ d, o, from, to, nombre, vendidoMeta, abrir }: { d: Da
           </li>
         ))}
       </ul>
-      <p className="nota">Asistencia, oferta y cierre cuentan personas del nicho (T1 a T3), una vez cada una; si nadie cargó el resultado, cuenta como que no vino. Clientes y vendido, de todos los rubros.</p>
+      <p className="nota">Asistencia, oferta y cierre cuentan personas del nicho (T1 a T3), una vez cada una; si nadie cargó el resultado, cuenta como que no vino. Clientes, vendido y agendas calificadas, de todos los rubros.</p>
     </Panel>
   );
 }

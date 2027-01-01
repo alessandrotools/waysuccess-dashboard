@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { rpcReintento, type ReportRow } from "../../lib/supabase";
 import { ETAPA_CORTA, esNicho, hoyISO, type DashDatos, type Filtros } from "../../lib/metricas";
-import { PLAN, TASAS, TIERS, agendasAds, embudo, fichas, gastoDe, metaDe, parteDelMes, personas, proximas, type DatosOferta, type Ficha, type Salida } from "../../lib/oferta";
+import { CALIFICADAS, PLAN, TASAS, TIERS, agendasAds, embudo, fichas, gastoDe, metaDe, parteDelMes, personas, proximas, type DatosOferta, type Ficha, type Salida } from "../../lib/oferta";
 import { Seg, fecha, ghlContacto, money, num, pct } from "../ui";
 
 interface Seguir { contact_id: string; nombre: string; grupo: string; closer: string; ultima: string | null; dias: number | null; proxima: string | null; objecion: string | null }
@@ -22,9 +22,9 @@ function Portada({ d, o, f, from, to }: { d: DashDatos; o: DatosOferta | null; f
   const entero = f.tier === "Todos" && f.closer === "Todos" && f.fuente === "Todas";
   const m = entero ? metaDe(o, from, to) : null, hoy = hoyISO(), ym = from.slice(0, 7);
   const dia = !m || hoy < from ? 0 : +(to < hoy ? to : hoy).slice(8), parte = m ? parteDelMes(ym, dia) : 0;
-  const conAds = f.closer === "Todos" && ["Todas", "Ads"].includes(f.fuente), nichoT = ["Todos", "Nicho"].includes(f.tier), deQue = nichoT ? "del nicho" : `de ${f.tier}`;
+  const conAds = f.closer === "Todos" && ["Todas", "Ads"].includes(f.fuente), todas = f.tier === "Todos", nichoT = f.tier === "Nicho", deQue = todas ? "calificadas" : nichoT ? "del nicho" : `de ${f.tier}`;
   const n = e.total.cierres_totales, toca = m ? Math.floor(m.clientes * parte) : 0, cierra = m && parte ? Math.round(n / parte) : 0;
-  const ag = conAds ? agendasAds(o, from, to, nichoT ? undefined : [f.tier]) : null, gasto = conAds ? gastoDe(o, from, to) : null, costo = ag && gasto ? gasto / ag : null, tope = m?.costo_agenda ?? 120;
+  const ag = conAds ? agendasAds(o, from, to, todas ? CALIFICADAS : nichoT ? undefined : [f.tier]) : null, agNicho = todas && ag ? agendasAds(o, from, to) ?? 0 : null, gasto = conAds ? gastoDe(o, from, to) : null, costo = ag && gasto ? gasto / ag : null, tope = m?.costo_agenda ?? 120;
   const agToca = m ? Math.floor(m.agendas * parte) : 0, flojas = !!m && ag != null && agToca >= 5 && ag < agToca * 0.85, caro = costo != null && costo > tope * 1.15;
   const sig = o?.metas.filter((x) => x.mes.slice(0, 7) > ym).sort((a, b) => a.mes.localeCompare(b.mes))[0];
   const estado = !m ? "cerrado" : toca < 1 && n === 0 ? "arranque" : n < toca ? "mal" : flojas || caro ? "ojo" : "bien";
@@ -46,8 +46,8 @@ function Portada({ d, o, f, from, to }: { d: DashDatos; o: DatosOferta | null; f
         {Array.from({ length: Math.max(huecos, n) }, (_, i) => <i key={i} className={i < n ? "si" : marca != null && i < marca ? "debe" : ""} />)}
       </div>
       <div className="po-pistas">
-        {ag != null && <Pista l={`Agendas ${deQue}`} v={num(ag)} de={m ? ag / m.agendas : undefined} debia={m ? parte : undefined} s={m ? (ag >= agToca ? `Al día. Meta ${num(m.agendas)}` : `Faltan ${num(agToca - ag)} para ir al día. Meta ${num(m.agendas)}`) : "De anuncios"} />}
-        {ag != null && <Pista l={`Cada agenda ${deQue} cuesta`} v={money(costo)} s={!nichoT ? "Todo el gasto entre estas agendas" : costo == null ? `Tope ${money(tope)}` : costo > tope ? `${money(costo - tope)} sobre el tope de ${money(tope)}` : `Dentro del tope de ${money(tope)}`} />}
+        {ag != null && <Pista l={`Agendas ${deQue}`} v={num(ag)} de={m ? ag / m.agendas : undefined} debia={m ? parte : undefined} s={m ? (ag >= agToca ? `Al día. Meta ${num(m.agendas)}` : `Faltan ${num(agToca - ag)} para ir al día. Meta ${num(m.agendas)}`) + (agNicho != null ? `. ${num(agNicho)} del nicho` : "") : agNicho != null ? `De anuncios. ${num(agNicho)} del nicho` : "De anuncios"} />}
+        {ag != null && <Pista l={`Cada agenda ${todas ? "calificada" : deQue} cuesta`} v={money(costo)} s={!todas && !nichoT ? "Todo el gasto entre estas agendas" : costo == null ? `Tope ${money(tope)}` : costo > tope ? `${money(costo - tope)} sobre el tope de ${money(tope)}` : `Dentro del tope de ${money(tope)}`} />}
         {gasto != null && <Pista l="Invertido en anuncios" v={money(gasto)} de={m ? gasto / m.inversion : undefined} debia={m ? parte : undefined} s={m ? `Hoy tocan ${money(m.inversion * parte)} de ${money(m.inversion)}` : "En el período"} />}
         <Pista l="Cobrado" v={money(e.total.cobrado_total)} s={`${money(e.total.vendido)} vendidos`} />
       </div>
