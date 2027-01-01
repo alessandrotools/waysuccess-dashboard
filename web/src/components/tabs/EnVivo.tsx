@@ -34,6 +34,7 @@ function reloj(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60), h = Math.floor(m / 60);
   return h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m}:${String(s % 60).padStart(2, "0")} min`;
 }
+const dura = (m: number | null) => (m != null && m >= 1440 ? reloj(m * 60e3) : tiempo(m)); // «1 d 4 h», igual que el reloj de la lista
 const Nombre = ({ x }: { x: { contact_id: string; nombre: string } }) => { const u = ghlContacto(x.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{x.nombre || "Sin nombre"}</a> : <b>{x.nombre || "Sin nombre"}</b>; };
 
 export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llamada) => void }) {
@@ -90,7 +91,7 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
           {t && t.asistio + t.no_vino ? `Asistieron ${frac(t)}` : "Todavía sin resultados hoy"}<br />
           {num(t?.por_venir ?? 0)} por venir · {num(t?.sin_resultado ?? 0)} sin resultado<br />
           <b>7 días: {pct(asis(s))}</b> ({frac(s)}) · meta {pct(META.asistencia)}</>} />}
-        <Kpi label="Tiempo de contacto de hoy" value={tiempo(hoy.mediana)} sub={<>{hoy.n ? `Mediana de ${plural(hoy.n, "lead contactado", "leads contactados")} hoy` : "Nadie contactado hoy todavía"}<br /><b>7 días: {tiempo(sem.mediana)}</b> ({plural(sem.n, "lead", "leads")}) · meta {META.minutos} min</>} />
+        <Kpi label="Tiempo de contacto de hoy" value={dura(hoy.mediana)} sub={<>{hoy.n ? `Mediana de ${plural(hoy.n, "lead contactado", "leads contactados")} hoy` : "Nadie contactado hoy todavía"}<br /><b>7 días: {dura(sem.mediana)}</b> ({plural(sem.n, "lead", "leads")}) · meta {META.minutos} min</>} />
         <Kpi label="Esperando contacto ahora" value={num(esperando.length)} tone={pasado ? "alerta" : ""} sub={esperando.length ? <>{num(pasado)} con más de {META.alarma} min<br />El que más espera: {reloj(ahora - +new Date(esperando[0].entro))}</> : "Ninguno"} />
         {conLlamadas && <Kpi label="Próxima llamada" value={sig ? cuando(sig.inicio, ahora) : "—"} sub={sig ? <>{sig.nombre} con {sig.closer}<br />{plural(proximas.length, "llamada", "llamadas")} entre hoy y mañana</> : "Sin llamadas entre hoy y mañana"} />}
       </div>
