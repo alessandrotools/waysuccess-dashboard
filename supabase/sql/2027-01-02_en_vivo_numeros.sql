@@ -82,3 +82,12 @@ begin
       group by d.k) z));
 end $$;
 select refresh_en_vivo();
+
+-- Al borrar un usuario, GHL deja sus citas sin dueño. Para no perder el historial por closer se conserva el último dueño conocido de quienes salieron el 02-01.
+create or replace function public.conservar_closer_de_baja() returns trigger language plpgsql set search_path to 'public' as $$
+begin
+  if new.assigned_user_id is null and old.assigned_user_id in ('dKsemMqeHIOxVAChxiJg','4u64JXBtQ4QOZEBQSKaO','wipy7VMEUeRtKU5b6prf','S0qL6SWWplrC9RzTuDuR') then new.assigned_user_id := old.assigned_user_id; end if;
+  return new;
+end $$;
+drop trigger if exists conservar_closer_de_baja on public.ghl_appointments;
+create trigger conservar_closer_de_baja before update on public.ghl_appointments for each row execute function public.conservar_closer_de_baja();
