@@ -1,0 +1,3 @@
+-- 02-01-2027: private.refresh_si_cambio() solo miraba cambios de etapa; un cambio de responsable o de fecha de seguimiento no llegaba
+-- al dashboard. A la marca se le suma (select extract(epoch from max(updated_at)) from ghl_opportunities).
+-- El mismo día se reasignaron 56 seguimientos (Agustín): 4 P5 a Ale y el resto a Luca. Copia: private.respaldo_reasignacion_0201.
