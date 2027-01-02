@@ -170,16 +170,10 @@ function Curva({ v }: { v: Vsl }) {
   );
 }
 
-// La regla la aprobó Agustín el 26-12: gana la que trae más calificadas de cada 100 visitas. +45 % a las 2 semanas, +35 % a las 3, +25 % a las 4.
+// 02-01-2027: Agustín eligió la larga y retiró la de solo VSL (300x.media/vsl ahora lleva a la principal). Queda el cierre de la prueba.
 function Prueba({ ab, inicio }: { ab: Pagina[]; inicio: string }) {
   const [a, b] = (["larga", "vsl"] as const).map((lp) => ab.find((p) => p.lp === lp));
   if (!a || !b) return null;
-  const dias = Math.floor((Date.now() - +new Date(`${inicio}T00:00:00`)) / 864e5);
-  const ra = r(a.calificadas, a.visitas) ?? 0, rb = r(b.calificadas, b.visitas) ?? 0, mejor = ra >= rb ? a : b, ventaja = Math.min(ra, rb) > 0 ? Math.max(ra, rb) / Math.min(ra, rb) - 1 : null;
-  const pide = dias >= 28 ? 0.25 : dias >= 21 ? 0.35 : 0.45;
-  const veredicto = dias < 14 ? `Faltan ${14 - dias} días para la primera lectura (${sumar(inicio, 14)}). Antes no se elige.`
-    : ventaja != null && ventaja >= pide ? `Va ganando la ${NOMBRE[mejor.lp].toLowerCase()}: ${pct(ventaja)} más calificadas por visita.`
-    : dias >= 28 ? "Empate: la diferencia no alcanza para elegir." : `Todavía sin ganadora: hace falta ${pct(pide)} de ventaja.`;
   const filas: { k: string; f: (p: Pagina) => [number, number] }[] = [
     { k: "Escucharon el VSL", f: (p) => [p.play, p.visitas] },
     { k: "Vieron la mitad", f: (p) => [p.mitad, p.visitas] },
@@ -191,13 +185,13 @@ function Prueba({ ab, inicio }: { ab: Pagina[]; inicio: string }) {
     { k: "Compraron", f: (p) => [p.compro, p.asistio] },
   ];
   return (
-    <Panel titulo="Qué página funciona mejor" extra={<span className="muted">Mitad y mitad del tráfico, desde el {fecha(inicio)} hasta hoy</span>}>
-      <p className="fu-v">{veredicto}</p>
+    <Panel titulo="Ganó la página larga" extra={<span className="muted">Prueba desde el {fecha(inicio)}; cerrada el 2/1</span>}>
+      <p className="fu-v">Desde el 2 de enero recibe todo el tráfico. La de solo VSL se retiró.</p>
       <table className="t2 fu-ab">
         <thead><tr><th className="l">Paso</th>{[a, b].map((p) => <th key={p.lp}>{p.lp === "larga" ? "Larga" : "Solo VSL"}<small>{num(p.visitas)} visitas</small></th>)}</tr></thead>
         <tbody>{filas.map((x) => <tr key={x.k} className={x.k === "Calificadas" ? "clave" : ""}><td className="l">{x.k}</td>{[a, b].map((p) => { const [n, de] = x.f(p); return <td key={p.lp}><Frac a={n} b={de} /></td>; })}</tr>)}</tbody>
       </table>
-      <p className="nota">Se elige por calificadas de cada 100 visitas. En la larga se llega al calendario bajando; en la de solo VSL, después de ver la mitad del video.</p>
+      <p className="nota">La larga sigue sumando visitas; la de solo VSL quedó como estaba al cerrarla. En la larga se llega al calendario bajando; en la de solo VSL, después de ver la mitad del video.</p>
     </Panel>
   );
 }
