@@ -1,3 +1,4 @@
+import { verEtapa } from "../lib/metricas";
 import { useEffect, useMemo, useState } from "react";
 import { supabase, type MiDiaData } from "../lib/supabase";
 
@@ -60,7 +61,7 @@ export function MiDia({ esCloser, reloadKey }: { esCloser: boolean; reloadKey: n
               <td><span className={`chip ${l.producto === "DFY" ? "chip-dfy" : l.producto === "JessiK" ? "chip-jessik" : "chip-none"}`}>{l.producto}</span></td>
               <td>{l.ingresos ?? "—"}</td>
               <td className="name">{l.negocio ?? "—"}</td>
-              <td>{l.etapa ?? "—"}</td>
+              <td>{verEtapa(l.etapa)}</td>
             </tr>
           ))}
           {!loading && rows.length === 0 && (
@@ -107,7 +108,7 @@ export function MiDia({ esCloser, reloadKey }: { esCloser: boolean; reloadKey: n
       <section className="card table-card tone-alerta">
         <div className="table-head">
           <h2 className="section-title"><i className="dot" />Seguimientos · {vencidos.length} vencidos, {proximos.length} esta semana</h2>
-          <span className="muted">P1, P3, P5, Reserva y 2da llamada. Al contactarlo, cargá la nueva “Fecha próximo seguimiento”</span>
+          <span className="muted">Seguimientos, Reserva y No interesado. Al contactarlo, cargá la nueva “Fecha próximo seguimiento”</span>
         </div>
         <div className="table-wrap">
           <table className="cierres">
@@ -121,7 +122,7 @@ export function MiDia({ esCloser, reloadKey }: { esCloser: boolean; reloadKey: n
                   <td className="name">{ghl(s.contact_id) ? <a href={ghl(s.contact_id)} target="_blank" rel="noreferrer">{s.nombre ?? "—"}</a> : s.nombre ?? "—"}</td>
                   <td>{s.telefono ?? "—"}</td>
                   {verCloser && <td>{s.closer ?? "—"}</td>}
-                  <td>{s.etapa}</td>
+                  <td>{verEtapa(s.etapa)}</td>
                   <td><span className={`chip ${s.producto === "DFY" ? "chip-dfy" : s.producto === "JessiK" ? "chip-jessik" : "chip-none"}`}>{s.producto}</span></td>
                   <td>{s.motivo ?? "—"}</td>
                 </tr>
@@ -149,7 +150,7 @@ export function MiDia({ esCloser, reloadKey }: { esCloser: boolean; reloadKey: n
                   {items.map((q) => (
                     <li key={`${q.id}-${problema}`}>
                       {ghl(q.contact_id) ? <a href={ghl(q.contact_id)} target="_blank" rel="noreferrer">{q.nombre ?? "—"}</a> : q.nombre ?? "—"}
-                      <span className="sub"> · {verCloser ? `${q.closer ?? "sin closer"} · ` : ""}{q.etapa}</span>
+                      <span className="sub"> · {verCloser ? `${q.closer ?? "sin closer"} · ` : ""}{verEtapa(q.etapa)}</span>
                     </li>
                   ))}
                 </ul>

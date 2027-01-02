@@ -12,7 +12,7 @@ import { CalendarioClosers } from "./CalendarioClosers";
 
 interface Espera { id: string; contact_id: string; nombre: string; closer: string; entro: string; llamada: string; nacio_en_intento: boolean }
 interface Proxima { id: string; contact_id: string; nombre: string; inicio: string; closer: string; confirmada: boolean }
-interface Contacto { n: number; mediana: number | null }
+interface Contacto { n: number; promedio: number | null; mediana: number | null }
 interface Vivo {
   rol: "manager" | "closer" | "setter"; ahora: string; foto: string | null; dia: string;
   lectura: { at: string | null; ok: boolean | null; error: string | null; etapas_nuevas: string[] | null };
@@ -93,7 +93,7 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
   const proximas = v.proximas.filter((x) => +new Date(x.inicio) > ahora);
   const sinResultado = v.llamadas.filter((x) => x.resultado === "sin_resultado");
   const urgente = [...esperando].sort((a, b) => +new Date(a.llamada) - +new Date(b.llamada))[0];
-  const hoy = v.contacto.hoy, z = v.numeros, setter = v.rol === "setter";
+  const hoy = v.contacto.hoy, sem = v.contacto.sem, z = v.numeros, setter = v.rol === "setter";
 
   return (
     <>
@@ -112,7 +112,8 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
 
       <div className="ev-cinco">
         <Kpi label="Agendas nuevas" value={num(z.nuevas)} sub="Calificadas que entraron hoy" />
-        <Kpi label="Contactadas en 60 segundos" value={`${num(z.en60)} de ${num(z.nuevas)}`} ratio={z.nuevas ? z.en60 / z.nuevas : null} k="p" sub={<>{plural(z.contactadas, "contactada", "contactadas")} en total{hoy.n > 0 && <><br />Mediana de hoy: {dura(hoy.mediana)}</>}</>} />
+        <Kpi label="Contactadas en 60 segundos" value={`${num(z.en60)} de ${num(z.nuevas)}`} ratio={z.nuevas ? z.en60 / z.nuevas : null} k="p" sub={<>{plural(z.contactadas, "contactada", "contactadas")} en total</>} />
+        <Kpi label="Tiempo de contacto promedio" value={dura(hoy.promedio)} sub={<>{hoy.n ? <>{plural(hoy.n, "lead contactado", "leads contactados")} hoy · mediana {dura(hoy.mediana)}</> : "Nadie contactado hoy"}<br />7 días: {dura(sem.promedio)}</>} />
         <Kpi label="Triajes realizados" value={num(z.triajes)} sub={z.intentos ? `${plural(z.intentos, "intento", "intentos")} sin respuesta` : "Hoy"} />
         <Kpi label="Agendas confirmadas" value={`${num(z.confirmadas)} de ${num(z.hoy)}`} ratio={z.hoy ? z.confirmadas / z.hoy : null} k="p" sub="De las llamadas de hoy" />
         <Kpi label="Asistencias del día" value={`${num(t?.asistio ?? 0)} de ${num((t?.asistio ?? 0) + (t?.no_vino ?? 0))}`} ratio={asis(t)} k="p" sub={<>

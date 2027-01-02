@@ -16,7 +16,7 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
       <Seg label="Etapa" value={etapa} onChange={setEtapa}
         options={[["Todos", `Todos · ${todas.length}`], ...ETAPAS_SEGUIMIENTO.map((e) => [e, `${ETAPA_CORTA[e]} · ${todas.filter((x) => x.etapa === e).length}`] as const)] as const} />
       <div className="fila-70-30">
-        <Panel className="lleno" titulo={`Seguimientos · ${filas.length}`} extra={<span className="muted">Primero vencidos o sin fecha, después P5 → P3 → P1</span>}>
+        <Panel className="lleno" titulo={`Seguimientos · ${filas.length}`} extra={<span className="muted">Primero vencidos o sin fecha, después calientes, a futuro y no interesados</span>}>
           <Tabla
             rows={filas}
             porPagina={12}

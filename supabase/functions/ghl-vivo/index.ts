@@ -93,8 +93,8 @@ async function leer() {
   // Solo las que cambiaron; con soloConocidas, las que la base todavía no tiene quedan para sync-ghl (que trae también su contacto)
   const cambiadas = async (crudas: any[], soloConocidas = false) => {
     const xs = [...new Map(crudas.map((o: any) => [o.id, o])).values()].map(fila), oa = new Map<string, any>();
-    for (let i = 0; i < xs.length; i += 100) for (const o of bien(await sb.from("ghl_opportunities").select("id,updated_at,stage_id,stage_name,status").in("id", xs.slice(i, i + 100).map((o) => o.id)), "oportunidades") ?? []) oa.set((o as any).id, o);
-    return xs.filter((o) => { const g = oa.get(o.id); return !g ? !soloConocidas : t(g.updated_at)! < t(o.updated_at)! || (t(g.updated_at) === t(o.updated_at) && (g.stage_id !== o.stage_id || g.status !== o.status || g.stage_name !== o.stage_name)); });
+    for (let i = 0; i < xs.length; i += 100) for (const o of bien(await sb.from("ghl_opportunities").select("id,updated_at,stage_id,status").in("id", xs.slice(i, i + 100).map((o) => o.id)), "oportunidades") ?? []) oa.set((o as any).id, o);
+    return xs.filter((o) => { const g = oa.get(o.id); return !g ? !soloConocidas : t(g.updated_at)! < t(o.updated_at)! || (t(g.updated_at) === t(o.updated_at) && (g.stage_id !== o.stage_id || g.status !== o.status)); });
   };
   const opps = [...(p1.opportunities ?? []), ...(p2.opportunities ?? [])];
   if (!opps.length) throw new Error("GHL no devolvió oportunidades");

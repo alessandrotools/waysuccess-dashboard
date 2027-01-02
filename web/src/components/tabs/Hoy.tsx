@@ -113,7 +113,7 @@ function useTareas(d: DashDatos, o: DatosOferta | null, f: Filtros, from: string
     const nota = (x: Seguir) => (x.ultima ? `habló el ${fecha(x.ultima)}` : "sin llamada registrada");
     const abiertos = seg.filter((x) => !x.proxima || x.proxima < hoyISO());
     const p5 = abiertos.filter((x) => x.grupo === "p5" && activos.has(x.closer)).map((x) => q(x, `p${x.contact_id}`, nota(x))).filter(ok).sort(porTier);
-    const solos = abiertos.filter((x) => ["p5", "segunda"].includes(x.grupo) && !activos.has(x.closer)).map((x) => q(x, `h${x.contact_id}`, x.grupo === "p5" ? "compra este mes" : "espera segunda llamada")).filter(ok).sort(porTier);
+    const solos = abiertos.filter((x) => ["p5", "segunda"].includes(x.grupo) && !activos.has(x.closer)).map((x) => q(x, `h${x.contact_id}`, x.grupo === "p5" ? "seguimiento caliente" : "espera segunda llamada")).filter(ok).sort(porTier);
     const segunda = abiertos.filter((x) => x.grupo === "segunda" && activos.has(x.closer)).map((x) => q(x, `s${x.contact_id}`, nota(x))).filter((x) => ok(x) && ["T1", "T2"].includes(x.tier)).sort(porTier);
     const vistos = new Set([...p5, ...solos, ...segunda].map((x) => x.id.slice(1)));
     const mes = personas(d, o, f, haceDias(30), hoyISO()).filter((x) => esNicho(x.tier) && !x.oferta && !x.compro && x.abierta);
@@ -123,7 +123,7 @@ function useTareas(d: DashDatos, o: DatosOferta | null, f: Filtros, from: string
     const tope = (metaDe(o, from, to)?.costo_agenda ?? 120) * 2, caros = f.closer === "Todos" ? ads.filter((x) => x.gasto >= tope).sort((a, b) => b.gasto - a.gasto) : [];
     const n = (k: string, xs: Quien[], titulo: string, porque: string, pedido: string): Tarea => ({ k, n: xs.length, titulo, porque, quienes: xs, pedido });
     return [
-      n("p5", p5, "Ciérralos: dijeron que compran este mes", "Ninguno tiene próxima llamada puesta. Es la venta más cerca que hay.", "Dijeron que compran este mes. Llámalos hoy y deja la próxima fecha en GHL"),
+      n("p5", p5, "Ciérralos: están en seguimiento caliente", "Ninguno tiene próxima llamada puesta. Es la venta más cerca que hay.", "Están en seguimiento caliente. Llámalos hoy y deja la próxima fecha en GHL"),
       n("solos", solos, "Reasígnalos: su closer ya no toma llamadas", "Quedaron a mitad de camino y su closer no tuvo ninguna llamada en 21 días.", "Reasignar estos leads: su closer ya no toma llamadas"),
       n("sin", sin, "Vuelve a llamarlos: vinieron y no oyeron la oferta", "Son del nicho, estuvieron en la llamada y se fueron sin precio.", "Vinieron a la llamada y no recibieron la oferta. Vuelve a llamarlos y preséntala"),
       n("segunda", segunda, "Ponles fecha a la segunda llamada", "Son T1 y T2, los que más facturan, y no tienen día puesto.", "Falta la fecha de la segunda llamada. Agéndala en los próximos 7 días"),

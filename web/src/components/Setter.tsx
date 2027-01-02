@@ -1,3 +1,4 @@
+import { verEtapa } from "../lib/metricas";
 import { useEffect, useState } from "react";
 import { supabase, type SetterData } from "../lib/supabase";
 import { num, pct, ratio, tiempo } from "../lib/format";
@@ -109,7 +110,7 @@ export function Setter({ from, to, reloadKey }: { from: string; to: string; relo
                   <td className="name">{ghl(p.contact_id) ? <a href={ghl(p.contact_id)} target="_blank" rel="noreferrer">{p.nombre ?? "—"}</a> : p.nombre ?? "—"}</td>
                   <td>{p.telefono ?? "—"}</td>
                   <td>{p.producto}</td>
-                  <td>{p.etapa}</td>
+                  <td>{verEtapa(p.etapa)}</td>
                   <td>{hora(p.agendada)}</td>
                   <td>{tiempo(p.horas_esperando * 60)}</td>
                   <td className={p.llamada_pasada ? "warn" : ""}>{hora(p.llamada)}{p.llamada_pasada && " · ya pasó"}</td>

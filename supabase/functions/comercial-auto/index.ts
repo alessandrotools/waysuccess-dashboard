@@ -45,13 +45,17 @@ const ETAPAS_PREVIAS = new Set([
   "ec4d462e-1cef-4e90-8e92-2283351a34aa", // Nueva Oportunidad (antes «Triaje»)
   "5414ec3b-5628-4704-bdfb-c10de37c4fa6", // Intento de Triaje (antes «Agenda»)
   "a6f8eec7-5992-422a-8165-8d469bdef2b9", // Llamada Confirmada
-  "5be38ee4-7905-441e-8c27-f241c0673fec", // Reagenda
+  "34d84cc2-1d35-4345-a31f-7534c453e7e2", // Por reagendar (antes «Canceladas» y «Reagenda»)
 ]); // por ID: los nombres cambian en GHL (01-01-2027)
 const ETAPAS_DESTINO: Record<string, string> = {
   "P1 - No tiene interés en este momento": "08400d43-c052-4aa0-95d1-0d701c97face",
   "P3 - Interés pero no puede ahora": "00c394aa-2278-431d-a964-9883ddd52b6a",
   "P5 - Compra este mes": "79e3ee86-9c96-4452-abd6-a5cabf4bd0fc",
-  "2da Llamada Agenda": "719f67a7-5055-4e75-a74e-f5d66702907b",
+  "2da Llamada Agenda": "79e3ee86-9c96-4452-abd6-a5cabf4bd0fc", // desde el 02-01-2027 va a «Seguimiento caliente», igual que P5
+};
+// Nombre que ve el equipo en GHL (la base guarda el nombre interno de siempre)
+const VISTA: Record<string, string> = {
+  "P1 - No tiene interés en este momento": "No interesado", "P3 - Interés pero no puede ahora": "Seguimiento a futuro", "P5 - Compra este mes": "Seguimiento caliente",
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -326,7 +330,7 @@ async function seguimientos() {
     if (!llamadas.length && !segs.length) { out[t.name] = "nada hoy"; continue; }
     const lineas = [`Buen día ${t.name} 👋 Esto tenés hoy:`];
     if (llamadas.length) lineas.push("", `📞 Llamadas (${llamadas.length}):`, ...llamadas.map((l: any) => `• ${String(l.hora).slice(6)} — ${l.nombre ?? "—"}`));
-    if (segs.length) lineas.push("", `🔔 Seguimientos para hoy o vencidos (${segs.length}):`, ...segs.slice(0, 25).map((s: any) => `• ${s.nombre ?? "—"} · ${s.etapa}${s.proximo_seguimiento ? ` · ${s.proximo_seguimiento}` : " · sin fecha"}`));
+    if (segs.length) lineas.push("", `🔔 Seguimientos para hoy o vencidos (${segs.length}):`, ...segs.slice(0, 25).map((s: any) => `• ${s.nombre ?? "—"} · ${VISTA[s.etapa] ?? s.etapa}${s.proximo_seguimiento ? ` · ${s.proximo_seguimiento}` : " · sin fecha"}`));
     if (segs.length > 25) lineas.push(`…y ${segs.length - 25} más en el dashboard.`);
     lineas.push("", "Al contactarlo, actualizá la etapa y la fecha de próximo seguimiento en GHL.");
     try { await telegram(chat, lineas.join("\n")); out[t.name] = `${llamadas.length} llamadas, ${segs.length} seguimientos`; } catch (e) { out[t.name] = String(e); }

@@ -2,6 +2,7 @@
 // Fuentes: RPC com_closers_datos(p_from, p_to) y com_seguimientos(). Solo lectura: se corrige en el CRM o abriendo el día en «El día».
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { rpcReintento } from "../../lib/supabase";
+import { verEtapa } from "../../lib/metricas";
 import { ORDEN, useTier } from "../../lib/oferta";
 import { META } from "./Gestion";
 import { TierDe, Kpi, Panel, Seg, Tabla, fecha, ghlContacto, money, num, pct } from "../ui";
@@ -40,7 +41,7 @@ const PROB: Record<string, [string, string]> = {
 const RES: Record<Persona["resultado"], [string, string]> = {
   asistio: ["Asistió", "cd-ok"], no_vino: ["No vino", "cd-mal"], reprogramada: ["Reprogramada", ""], sin_resultado: ["Sin cargar", "cd-falta"], solo_planilla: ["Solo planilla", "cd-falta"],
 };
-const GRUPO: Record<Seguimiento["grupo"], string> = { p5: "P5 y reservas", segunda: "Segunda llamada", p3: "P3", rescate: "Rescate socio" };
+const GRUPO: Record<Seguimiento["grupo"], string> = { p5: "Caliente o reserva", segunda: "Segunda llamada", p3: "A futuro", rescate: "Rescate socio" };
 const POR_DIA = 12; // tope diario por closer: 1 hora a 5 minutos cada uno
 
 const unicos = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "es"));
@@ -151,7 +152,7 @@ export function ClosersDatos({ from, to, reloadKey, abrirDia }: { from: string; 
             { k: "r", label: "Resultado", get: (x) => <span className={RES[x.resultado][1]}>{RES[x.resultado][0]}</span>, csv: (x) => RES[x.resultado][0] },
             { k: "o", label: "Oferta CRM", get: (x) => (x.vino ? (x.oferta ? "Sí" : "No") : "—") },
             { k: "h", label: "Oferta planilla", get: (x) => (x.h_oferta == null ? "—" : x.h_oferta ? "Sí" : "No") },
-            { k: "e", label: "Etapa", align: "l", get: (x) => x.etapa ?? "—" },
+            { k: "e", label: "Etapa", align: "l", get: (x) => verEtapa(x.etapa) },
             { k: "x", label: "Objeción", align: "l", cls: () => "cd-obj", get: (x) => x.objecion ?? "—" },
             { k: "m", label: "Qué corregir", align: "l", cls: () => "cd-obj", get: (x) => chips(x.problemas) },
           ]} />
@@ -186,7 +187,7 @@ export function Seguimientos({ reloadKey }: { reloadKey: number }) {
     rpcReintento<{ hoy: string; filas: Seguimiento[] }>("com_seguimientos", {}).then(({ data, error }) => { if (!vivo) return; setErr(error?.message ?? null); setD(data); setCargando(false); });
     return () => { vivo = false; };
   }, [reloadKey]);
-  // Orden del día: vence hoy o ya venció → P5 → socio → segunda llamada → P3. Quien tiene fecha futura no aparece hasta ese día.
+  // Orden del día: vence hoy o ya venció → caliente → socio → a futuro. Quien tiene fecha futura no aparece hasta ese día.
   const { cola, hoyDe } = useMemo(() => {
     const hoy = d?.hoy ?? ""; const vence = (x: Seguimiento) => !!x.proxima && x.proxima <= hoy;
     const peso = (x: Seguimiento) => (vence(x) ? 0 : x.grupo === "p5" ? 1 : x.socio ? 2 : x.grupo === "segunda" ? 3 : 4);
@@ -210,9 +211,9 @@ export function Seguimientos({ reloadKey }: { reloadKey: number }) {
       <div className="kpis6" aria-busy={cargando}>
         <Kpi label="Seguimientos abiertos" value={num(t.n)} sub={closer || "Todo el equipo"} />
         <Kpi label="Con próxima fecha" value={num(t.fecha)} sub={`${pct(t.n ? t.fecha / t.n : null)} del total`} tone={t.fecha < t.n ? "alerta" : ""} />
-        <Kpi label="P5 y reservas" value={num(t.p5)} sub="Todos los días" onClick={() => setVer("p5")} />
-        <Kpi label="Segunda llamada" value={num(t.segunda)} sub="Agendar en 7 días o menos" onClick={() => setVer("segunda")} />
-        <Kpi label="Falta el socio o la pareja" value={num(t.socio)} sub={`${t.rescate} pasadas a P1`} onClick={() => setVer("socio")} />
+        <Kpi label="Calientes y reservas" value={num(t.p5)} sub="Todos los días" onClick={() => setVer("p5")} />
+        <Kpi label="A futuro" value={num(t.p3)} sub="Interés, pero no ahora" onClick={() => setVer("p3")} />
+        <Kpi label="Falta el socio o la pareja" value={num(t.socio)} sub={`${t.rescate} en «No interesado»`} onClick={() => setVer("socio")} />
         <Kpi label="Más de 14 días sin moverse" value={num(t.viejas)} sub="Sin cambio de etapa" tone={t.viejas ? "alerta" : ""} />
       </div>
       <Panel titulo="Por closer" extra={<span className="muted">Al tocar un closer se filtra la lista</span>}>
@@ -220,9 +221,8 @@ export function Seguimientos({ reloadKey }: { reloadKey: number }) {
           { k: "c", label: "Closer", align: "l", get: (x) => <b>{x.closer}</b> },
           { k: "h", label: "Para hoy", get: (x) => <b>{num(x.hoy)}</b> },
           { k: "n", label: "Abiertos", get: (x) => num(x.n) },
-          { k: "5", label: "P5 y reservas", get: (x) => num(x.p5) },
-          { k: "2", label: "Segunda llamada", get: (x) => num(x.segunda) },
-          { k: "3", label: "P3", get: (x) => num(x.p3) },
+          { k: "5", label: "Calientes y reservas", get: (x) => num(x.p5) },
+          { k: "3", label: "A futuro", get: (x) => num(x.p3) },
           { k: "s", label: "Socio o pareja", get: (x) => num(x.socio) },
           { k: "f", label: "Con fecha", get: (x) => <span className={x.fecha ? "" : "cd-mal"}>{num(x.fecha)}</span> },
           { k: "v", label: "Más de 14 días", get: (x) => num(x.viejas) },
@@ -230,10 +230,10 @@ export function Seguimientos({ reloadKey }: { reloadKey: number }) {
       </Panel>
       <Panel titulo={closer ? `Lista de ${closer}` : "Lista del equipo"} extra={<Copiar texto={mensaje}>Copiar lista</Copiar>}>
         <div className="cd-filtros">
-          <Seg label="Qué ver" value={ver} onChange={setVer} options={[["hoy", "Para hoy"], ["p5", "P5"], ["segunda", "Segunda llamada"], ["p3", "P3"], ["socio", "Socio o pareja"], ["todo", "Todos"]]} />
+          <Seg label="Qué ver" value={ver} onChange={setVer} options={[["hoy", "Para hoy"], ["p5", "Calientes"], ["p3", "A futuro"], ["socio", "Socio o pareja"], ["todo", "Todos"]]} />
           <Lista label="Closer" value={closer} onChange={setCloser} opciones={unicos(cola.map((x) => x.closer))} todos="Todos" />
         </div>
-        <p className="nota">{ver === "hoy" ? `Hasta ${POR_DIA} por closer: primero lo que vence, después P5, socio, segunda llamada y P3. Al cargar la próxima fecha en el CRM, el lead sale de la lista hasta ese día.` : "El lead con próxima fecha cargada sale de «Para hoy» hasta ese día."}</p>
+        <p className="nota">{ver === "hoy" ? `Hasta ${POR_DIA} por closer: primero lo que vence, después calientes, socio y a futuro. Al cargar la próxima fecha en el CRM, el lead sale de la lista hasta ese día.` : "El lead con próxima fecha cargada sale de «Para hoy» hasta ese día."}</p>
         <Tabla rows={vis} porPagina={25} csv="seguimientos" buscar={(x) => `${x.nombre} ${x.closer} ${x.telefono ?? ""} ${x.objecion ?? ""}`} vacio="Nada con estos filtros" cols={[
           { k: "n", label: "Lead", align: "l", get: (x) => <Lead x={x} />, csv: (x) => x.nombre },
           { k: "c", label: "Closer", align: "l", get: (x) => x.closer },

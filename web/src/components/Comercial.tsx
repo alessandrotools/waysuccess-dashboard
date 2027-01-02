@@ -1,3 +1,4 @@
+import { verEtapa } from "../lib/metricas";
 import { useEffect, useMemo, useState } from "react";
 import { supabase, type ComercialData, type FunnelRow } from "../lib/supabase";
 import { money, num, pct, ratio, tiempo } from "../lib/format";
@@ -149,7 +150,7 @@ export function Comercial({ from, to, reloadKey }: { from: string; to: string; r
         { label: "Llamadas programadas", value: num(t.llamadas), sub: `${num(t.canceladas)} canceladas o reagendadas aparte`,
           help: "Citas cuya fecha de llamada cae en el período y no fueron canceladas." },
         { label: "Show rate", value: pct(ratio(t.asistencias, t.llamadas_pasadas), 0), sub: `${num(t.asistencias)} de ${num(t.llamadas_pasadas)} que ya pasaron · ${num(t.llamadas - t.llamadas_pasadas)} por venir`,
-          help: "Asistencias ÷ llamadas que ya ocurrieron. Asistió = “¿Asistió?” en Sí, o la oportunidad pasó a P1, P3, P5, Reserva, 2da llamada o Cerrado." },
+          help: "Asistencias ÷ llamadas que ya ocurrieron. Asistió = “¿Asistió?” en Sí, o la oportunidad pasó a seguimiento, Reserva, No interesado o Cerrado." },
         { label: "Tiempo de contacto", value: tiempo(data?.setter?.mediana_min),
           sub: data?.setter?.agendas
             ? `${pct(ratio(data.setter.contactadas_antes, data.setter.agendas), 0)} contactadas antes de la llamada · ${num(data.setter.sin_contactar_ahora)} sin contactar`
@@ -319,7 +320,7 @@ export function Comercial({ from, to, reloadKey }: { from: string; to: string; r
       <section className="card table-card tone-alerta">
         <div className="table-head">
           <h2 className="section-title"><i className="dot" />Leads Sin Actualizar · {seguimientos.length}</h2>
-          <span className="muted">En P1, P3, P5, Reserva o 2da llamada, con la fecha de próximo seguimiento vencida o sin cargar</span>
+          <span className="muted">En seguimiento, Reserva o No interesado, con la fecha de próximo seguimiento vencida o sin cargar</span>
         </div>
         <div className="table-wrap">
           <table>
@@ -334,7 +335,7 @@ export function Comercial({ from, to, reloadKey }: { from: string; to: string; r
                   <td className="name">{s.nombre ?? "—"}</td>
                   <td>{s.closer ?? "—"}</td>
                   <td><Chip p={s.producto} /></td>
-                  <td>{s.etapa}</td>
+                  <td>{verEtapa(s.etapa)}</td>
                   <td>{s.motivo ?? "—"}</td>
                   <td className={s.proximo_seguimiento ? "" : "warn"}>{s.proximo_seguimiento ?? "Sin fecha"}</td>
                   <td>{s.dias_en_etapa ?? "—"}</td>
@@ -365,7 +366,7 @@ export function Comercial({ from, to, reloadKey }: { from: string; to: string; r
                 <ul className="issue-list">
                   {items.map((q) => (
                     <li key={q.id}>
-                      {q.nombre ?? "—"} <Chip p={q.producto} /> <span className="sub">· {q.closer ?? "sin closer"} · {q.etapa}</span>
+                      {q.nombre ?? "—"} <Chip p={q.producto} /> <span className="sub">· {q.closer ?? "sin closer"} · {verEtapa(q.etapa)}</span>
                     </li>
                   ))}
                 </ul>

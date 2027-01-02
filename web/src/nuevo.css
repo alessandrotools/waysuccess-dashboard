@@ -248,9 +248,10 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 }
 
 /* ── En vivo · desplegables y calendario de closers (02-01-2027) ── */
-.ev-cinco { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } .ev-cinco .kpi2-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ev-cinco { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; } .ev-cinco .kpi2-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ev-vino { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; } .ev-vino button { font: inherit; font-size: 14px; font-weight: 600; min-height: 42px; padding: 0 12px; border: 1px solid var(--axis); border-radius: 8px; background: #fff; color: var(--text); cursor: pointer; } .ev-vino button:disabled { opacity: 0.5; } .ev-vino .si[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); color: #fff; } .ev-vino .no[aria-pressed="true"] { background: var(--rojo); border-color: var(--rojo); color: #fff; } .ev-vino small { flex-basis: 100%; }
-@media (max-width: 1100px) { .ev-cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ev-cinco > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 1400px) { .ev-cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .ev-cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ev-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .ev-d { display: block; padding: 0 18px; }
 .ev-d > summary { display: flex; align-items: center; gap: 10px; min-height: 54px; cursor: pointer; list-style: none; } .ev-d > summary::-webkit-details-marker { display: none; }

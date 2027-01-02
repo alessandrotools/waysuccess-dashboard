@@ -8,11 +8,13 @@ export const COMISION = 0.03; // 3% de lo cobrado (confirmado por Luca)
 export const COMISION_INCLUYE_SEGUIMIENTO = false; // [A CONFIRMAR] el Tracker no la incluye (US$270 = 3% de US$9.000)
 export const EXCLUIR_OUTLIERS_POR_DEFECTO = true; // [A CONFIRMAR] Llamada → pago: excluir > 30 días
 export const OUTLIER_DIAS = 30;
-export const ETAPAS_SEGUIMIENTO = ["P5 - Compra este mes", "P3 - Interés pero no puede ahora", "P1 - No tiene interés en este momento", "2da Llamada Agenda", "Reserva"] as const;
+export const ETAPAS_SEGUIMIENTO = ["P5 - Compra este mes", "P3 - Interés pero no puede ahora", "P1 - No tiene interés en este momento", "Reserva"] as const;
+// La base guarda el nombre interno de siempre; esto es lo que se ve en GHL desde el 02-01-2027 (supabase/sql/2027-01-02_etapas_nuevas.sql).
 export const ETAPA_CORTA: Record<string, string> = {
-  "P5 - Compra este mes": "P5", "P3 - Interés pero no puede ahora": "P3", "P1 - No tiene interés en este momento": "P1",
-  "2da Llamada Agenda": "2da llamada", Reserva: "Reserva",
+  "P5 - Compra este mes": "Seguimiento caliente", "P3 - Interés pero no puede ahora": "Seguimiento a futuro", "P1 - No tiene interés en este momento": "No interesado",
+  Canceladas: "Por reagendar", "Cerrado - Contrato": "Cerrado", Reserva: "Reserva",
 };
+export const verEtapa = (e: string | null | undefined) => (e ? ETAPA_CORTA[e] ?? e : "—");
 // ───────────────────────── Tipos de los datos crudos ─────────────────────────
 export type Producto = "DFY" | "JessiK" | "Sin definir";
 export interface Llamada { id: string; persona: string; contact_id: string | null; fecha: string; inicio: string | null; status: string; closer: string | null; producto: Producto; asistio: boolean; calificada: boolean; oferta: boolean; fuente: string | null; tier: string | null; en_vivo: boolean; carga?: import("./oferta").Carga }
