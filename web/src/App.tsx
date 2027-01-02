@@ -125,6 +125,7 @@ export function Dashboard({ email }: { email: string }) {
   const tiers = useMemo(() => new Map((oferta?.tiers ?? []).map((t) => [t[0], t[2]])), [oferta]);
   const [err, setErr] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [autoKey, setAutoKey] = useState(0); // recarga sola de los datos, sin reiniciar lo que se esté escribiendo
   const [refreshing, setRefreshing] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const versionNueva = useVersionNueva();
@@ -146,7 +147,7 @@ export function Dashboard({ email }: { email: string }) {
       }
     });
     return () => { vivo = false; };
-  }, [reloadKey]);
+  }, [reloadKey, autoKey]);
 
   // 26-11 (Agustín): solo quien tiene vista_total (nitsuga442) ve Equipo, Ads y Orgánico; los demás owners ven solo Resumen.
   // La base también lo exige (report, cierres, ads_show_rate, agendas_calificadas y org_* devuelven vacío sin vista_total).
@@ -193,6 +194,20 @@ export function Dashboard({ email }: { email: string }) {
   const [ultimaAct, setUltimaAct] = useState<string | null>(null);
   const corriendo = useRef(false);
   useEffect(() => { supabase.rpc("refresh_estado").then(({ data }) => setUltimaAct(((data as { ultima?: string } | null)?.ultima) ?? null)); }, [reloadKey]);
+  // 02-01 (Agustín): lo que mueve otra persona se ve sin recargar. Cada minuto se pregunta si la base recalculó; solo entonces se vuelven a pedir los datos.
+  const vistaAct = useRef<string | null>(null);
+  useEffect(() => { if (ultimaAct) vistaAct.current = ultimaAct; }, [ultimaAct]);
+  useEffect(() => {
+    const mirar = async () => {
+      if (document.visibilityState !== "visible" || corriendo.current) return;
+      const { data } = await supabase.rpc("refresh_estado");
+      const u = (data as { ultima?: string } | null)?.ultima;
+      if (u && vistaAct.current && u !== vistaAct.current) { setUltimaAct(u); setAutoKey((k) => k + 1); }
+    };
+    const id = setInterval(mirar, 60_000);
+    document.addEventListener("visibilitychange", mirar);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", mirar); };
+  }, []);
   const refresh = useCallback(async () => {
     if (corriendo.current) return;
     corriendo.current = true;

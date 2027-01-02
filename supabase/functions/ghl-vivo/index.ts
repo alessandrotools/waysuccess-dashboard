@@ -1,4 +1,5 @@
 // Lectura de GHL cada minuto para «En vivo» (Agustín, 01-01-2027). Lee etapas, las 200 oportunidades más nuevas y las citas cercanas;
+// después recorre el resto del pipeline (02-01-2027: un lead viejo que mueve un closer tardaba hasta 20 min) y, si algo cambió, rehace la foto de «En vivo».
 // escribe SOLO lo que cambió. No borra nada y no escribe en GHL. sync-ghl sigue corriendo cada 20 min y es quien depura y trae el resto.
 // El historial de etapas lo arma el trigger ghl_opportunities_events con la hora de GHL.
 // ghl_vivo_estado.at = última lectura BUENA; si una falla, queda ok = false con el error y la pantalla lo avisa.
@@ -83,16 +84,21 @@ async function leer() {
   const citasN = citas.filter((c: any) => { const g: any = ca.get(c.id); return !g || g.status !== c.status || t(g.start_time) !== t(c.start_time) || g.assigned_user_id !== c.assigned_user_id || g.deleted !== c.deleted || g.calendar_id !== c.calendar_id; });
 
   // 3) Oportunidades que cambiaron desde la última lectura
-  const opps = [...new Map([...(p1.opportunities ?? []), ...(p2.opportunities ?? [])].map((o: any) => [o.id, o])).values()].map((o: any) => ({
+  const fila = (o: any) => ({
     id: o.id, name: o.name ?? null, assigned_to: o.assignedTo ?? null, cf: Object.fromEntries((o.customFields ?? []).map((f: any) => [f.id, cfValue(f)])),
     lost_reason_id: o.lostReasonId ?? null, last_stage_change_at: o.lastStageChangeAt ?? null, last_status_change_at: o.lastStatusChangeAt ?? null,
     contact_id: o.contactId ?? o.contact?.id, pipeline_id: o.pipelineId, stage_id: o.pipelineStageId, stage_name: nombre.get(o.pipelineStageId) ?? null,
     status: o.status, monetary_value: o.monetaryValue ?? null, source: o.source ?? null, created_at: o.createdAt, updated_at: o.updatedAt, synced_at: ahora,
-  }));
+  });
+  // Solo las que cambiaron; con soloConocidas, las que la base todavía no tiene quedan para sync-ghl (que trae también su contacto)
+  const cambiadas = async (crudas: any[], soloConocidas = false) => {
+    const xs = [...new Map(crudas.map((o: any) => [o.id, o])).values()].map(fila), oa = new Map<string, any>();
+    for (let i = 0; i < xs.length; i += 100) for (const o of bien(await sb.from("ghl_opportunities").select("id,updated_at,stage_id,stage_name,status").in("id", xs.slice(i, i + 100).map((o) => o.id)), "oportunidades") ?? []) oa.set((o as any).id, o);
+    return xs.filter((o) => { const g = oa.get(o.id); return !g ? !soloConocidas : t(g.updated_at)! < t(o.updated_at)! || (t(g.updated_at) === t(o.updated_at) && (g.stage_id !== o.stage_id || g.status !== o.status || g.stage_name !== o.stage_name)); });
+  };
+  const opps = [...(p1.opportunities ?? []), ...(p2.opportunities ?? [])];
   if (!opps.length) throw new Error("GHL no devolvió oportunidades");
-  const oa = new Map<string, any>();
-  for (let i = 0; i < opps.length; i += 100) for (const o of bien(await sb.from("ghl_opportunities").select("id,updated_at,stage_id,stage_name,status").in("id", opps.slice(i, i + 100).map((o) => o.id)), "oportunidades") ?? []) oa.set((o as any).id, o);
-  const oppsN = opps.filter((o) => { const g = oa.get(o.id); return !g || t(g.updated_at)! < t(o.updated_at)! || (t(g.updated_at) === t(o.updated_at) && (g.stage_id !== o.stage_id || g.status !== o.status || g.stage_name !== o.stage_name)); });
+  const oppsN = await cambiadas(opps);
 
   // 4) Contactos que faltan, y los de citas recién creadas (las respuestas del formulario pueden llegar segundos después)
   const ids = [...new Set([...citasN.map((c: any) => c.contact_id), ...oppsN.map((o) => o.contact_id)].filter(Boolean))];
@@ -103,7 +109,23 @@ async function leer() {
   if (contactos.length) bien(await sb.from("ghl_contacts").upsert(contactos), "ghl_contacts");
   if (citasN.length) bien(await sb.from("ghl_appointments").upsert(citasN), "ghl_appointments");
   if (oppsN.length) bien(await sb.from("ghl_opportunities").upsert(oppsN), "ghl_opportunities");
-  return { oportunidades: opps.length, citas: citas.length, cambios: { etapas: etapas.length, citas: citasN.length, oportunidades: oppsN.length, contactos: contactos.length }, etapas_nuevas };
+
+  // 5) El resto del pipeline. Si falla a mitad de camino, lo de arriba ya quedó guardado y el minuto siguiente lo vuelve a intentar.
+  let resto = 0, viejas = 0, resto_error: string | undefined;
+  try {
+    const crudas: any[] = [];
+    let m = p2.meta;
+    for (let i = 0; i < 40 && m?.startAfterId; i++) { // tope: 4.000 oportunidades más
+      const p = await get(`${base}&startAfter=${m.startAfter}&startAfterId=${m.startAfterId}`);
+      if (!p.opportunities?.length) break;
+      crudas.push(...p.opportunities); m = p.meta;
+    }
+    resto = crudas.length;
+    const n = await cambiadas(crudas, true);
+    viejas = n.length;
+    if (n.length) bien(await sb.from("ghl_opportunities").upsert(n), "ghl_opportunities");
+  } catch (e) { resto_error = String(e).slice(0, 200); }
+  return { oportunidades: opps.length, resto, resto_error, citas: citas.length, cambios: { etapas: etapas.length, citas: citasN.length, oportunidades: oppsN.length, viejas, contactos: contactos.length }, etapas_nuevas };
 }
 
 Deno.serve(async (req) => {
@@ -113,6 +135,8 @@ Deno.serve(async (req) => {
   try {
     const detail = { ...await leer(), ms: Date.now() - t0 };
     bien(await sb.from("ghl_vivo_estado").upsert({ id: 1, at: new Date().toISOString(), ok: true, detail }), "ghl_vivo_estado");
+    const c = detail.cambios;
+    if (c.citas || c.oportunidades || c.viejas || c.contactos) await sb.rpc("refresh_en_vivo"); // si falla o ya hay una en curso, la hace el cron del minuto
     return Response.json(detail);
   } catch (e) {
     const error = String(e).slice(0, 300);
