@@ -7,7 +7,7 @@ import { rpcReintento } from "../../lib/supabase";
 import { tiempo } from "../../lib/format";
 import { Kpi, ghlContacto, num, pct } from "../ui";
 import type { Llamada, Tramo } from "./ControlDiario";
-import { META } from "./Gestion";
+import { META, guardar } from "./Gestion";
 import { CalendarioClosers } from "./CalendarioClosers";
 
 interface Espera { id: string; contact_id: string; nombre: string; closer: string; entro: string; llamada: string; nacio_en_intento: boolean }
@@ -17,6 +17,7 @@ interface Vivo {
   rol: "manager" | "closer" | "setter"; ahora: string; foto: string | null; dia: string;
   lectura: { at: string | null; ok: boolean | null; error: string | null; etapas_nuevas: string[] | null };
   llamadas: Llamada[]; proximas: Proxima[]; tramos: Tramo[]; esperando: Espera[]; contacto: { hoy: Contacto; sem: Contacto };
+  numeros: { nuevas: number; contactadas: number; en60: number; triajes: number; intentos: number; hoy: number; confirmadas: number };
 }
 
 const TZ = "America/Santiago", VIEJA = 5; // minutos sin una lectura buena para avisar
@@ -42,6 +43,24 @@ const Nombre = ({ x }: { x: { contact_id: string; nombre: string } }) => { const
 const Desplegable = ({ titulo, n, extra, tono = "", children }: { titulo: string; n: number; extra?: string; tono?: string; children: ReactNode }) => (
   <details className="panel ev-d"><summary><h2>{titulo}</h2><b className={n ? tono : ""}>{num(n)}</b>{extra && <span className="muted">{extra}</span>}</summary>{children}</details>
 );
+
+/** La setter marca acá si vino o no. Es el mismo dato que usa el closer y el show rate: no hay dos cuentas */
+function Vino({ x, alMarcar }: { x: Llamada; alMarcar: () => Promise<void> }) {
+  const [va, setVa] = useState(false), [mal, setMal] = useState<string | null>(null);
+  const marcar = async (vino: "asistio" | "no_vino") => {
+    setVa(true); setMal(null);
+    const e = await guardar("asistencia", { cita_id: x.id, vino });
+    if (e) setMal(e); else await alMarcar();
+    setVa(false);
+  };
+  return (
+    <span className="ev-vino" role="group" aria-label={`¿Vino ${x.nombre}?`}>
+      <button type="button" disabled={va} aria-pressed={x.resultado === "asistio"} className="si" onClick={() => marcar("asistio")}>Vino</button>
+      <button type="button" disabled={va} aria-pressed={x.resultado === "no_vino"} className="no" onClick={() => marcar("no_vino")}>No vino</button>
+      {mal && <small className="cd-mal" role="alert">No se guardó: {mal}</small>}
+    </span>
+  );
+}
 
 export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llamada) => void }) {
   const [v, setV] = useState<Vivo | null>(null);
@@ -71,11 +90,10 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
   const asis = (x?: Tramo) => (x && x.asistio + x.no_vino ? x.asistio / (x.asistio + x.no_vino) : null);
   const frac = (x?: Tramo) => `${x?.asistio ?? 0} de ${(x?.asistio ?? 0) + (x?.no_vino ?? 0)}`;
   const esperando = v.esperando.filter((x) => +new Date(x.llamada) > ahora);
-  const proximas = v.proximas.filter((x) => +new Date(x.inicio) > ahora), sig = proximas[0];
+  const proximas = v.proximas.filter((x) => +new Date(x.inicio) > ahora);
   const sinResultado = v.llamadas.filter((x) => x.resultado === "sin_resultado");
   const urgente = [...esperando].sort((a, b) => +new Date(a.llamada) - +new Date(b.llamada))[0];
-  const hoy = v.contacto.hoy, sem = v.contacto.sem, conLlamadas = v.rol !== "setter";
-  const pasado = esperando.filter((x) => min(x.entro) > META.alarma).length;
+  const hoy = v.contacto.hoy, z = v.numeros, setter = v.rol === "setter";
 
   return (
     <>
@@ -92,17 +110,16 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
         <small>Lectura de GHL: {v.lectura.at ? `${hora(v.lectura.at)} · hace ${edad < 1 ? "menos de 1 min" : tiempo(Math.floor(edad))}` : "sin lecturas"}</small>
       </section>
 
-      <div className="kpis6 cg-k4">
-        {conLlamadas && <Kpi label="Show up de hoy" value={pct(asis(t))} ratio={asis(t)} k="p" sub={<>
-          {t && t.asistio + t.no_vino ? `Asistieron ${frac(t)}` : "Todavía sin resultados hoy"}<br />
-          {num(t?.por_venir ?? 0)} por venir · {num(t?.sin_resultado ?? 0)} sin resultado<br />
-          <b>7 días: {pct(asis(s))}</b> ({frac(s)}) · meta {pct(META.asistencia)}</>} />}
-        <Kpi label="Tiempo de contacto de hoy" value={dura(hoy.mediana)} sub={<>{hoy.n ? `Mediana de ${plural(hoy.n, "lead contactado", "leads contactados")} hoy` : "Nadie contactado hoy todavía"}<br /><b>7 días: {dura(sem.mediana)}</b> ({plural(sem.n, "lead", "leads")}) · meta {META.minutos} min</>} />
-        <Kpi label="Esperando contacto ahora" value={num(esperando.length)} tone={pasado ? "alerta" : ""} sub={esperando.length ? <>{num(pasado)} con más de {META.alarma} min<br />El que más espera: {reloj(ahora - +new Date(esperando[0].entro))}</> : "Ninguno"} />
-        {conLlamadas && <Kpi label="Próxima llamada" value={sig ? cuando(sig.inicio, ahora) : "—"} sub={sig ? <>{sig.nombre} con {sig.closer}<br />{plural(proximas.length, "llamada", "llamadas")} entre hoy y mañana</> : "Sin llamadas entre hoy y mañana"} />}
+      <div className="ev-cinco">
+        <Kpi label="Agendas nuevas" value={num(z.nuevas)} sub="Calificadas que entraron hoy" />
+        <Kpi label="Contactadas en 60 segundos" value={`${num(z.en60)} de ${num(z.nuevas)}`} ratio={z.nuevas ? z.en60 / z.nuevas : null} k="p" sub={<>{plural(z.contactadas, "contactada", "contactadas")} en total{hoy.n > 0 && <><br />Mediana de hoy: {dura(hoy.mediana)}</>}</>} />
+        <Kpi label="Triajes realizados" value={num(z.triajes)} sub={z.intentos ? `${plural(z.intentos, "intento", "intentos")} sin respuesta` : "Hoy"} />
+        <Kpi label="Agendas confirmadas" value={`${num(z.confirmadas)} de ${num(z.hoy)}`} ratio={z.hoy ? z.confirmadas / z.hoy : null} k="p" sub="De las llamadas de hoy" />
+        <Kpi label="Asistencias del día" value={`${num(t?.asistio ?? 0)} de ${num((t?.asistio ?? 0) + (t?.no_vino ?? 0))}`} ratio={asis(t)} k="p" sub={<>
+          Show rate: <b>{pct(asis(t))}</b>{t?.sin_resultado ? <> · <span className="cd-falta">{num(t.sin_resultado)} sin marcar</span></> : null}<br />7 días: {pct(asis(s))} ({frac(s)})</>} />
       </div>
 
-      <div className={conLlamadas ? "ev-tres" : ""}>
+      <div className="ev-tres">
         <Desplegable titulo="Sin contactar" n={esperando.length} tono="cd-mal">
           {esperando.length ? <ol className="ev-li">{esperando.map((x) => { const m = min(x.entro), pronto = +new Date(x.llamada) - ahora < 864e5; return (
             <li key={x.id}>
@@ -112,13 +129,13 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
             </li>); })}</ol> : <p className="nota">Todos los leads con llamada por venir están contactados.</p>}
           <p className="nota">Cuenta como contacto pasar la oportunidad a «Intento de Triaje» o «Llamada Confirmada» después de que entró. Solo agendas calificadas.{esperando.some((x) => x.nacio_en_intento) && " Por ahora los leads entran directo en «Intento de Triaje»: si alguien ya escribió y no movió la etapa, acá sigue como sin contactar."}</p>
         </Desplegable>
-        {conLlamadas && <>
           <Desplegable titulo="Llamadas de hoy" n={v.llamadas.length} extra={sinResultado.length ? `${num(sinResultado.length)} sin resultado` : undefined}>
             {v.llamadas.length ? <ol className="ev-li">{v.llamadas.map((x) => (
               <li key={x.id}>
                 <strong>{hora(x.inicio)}</strong>
                 <div><Nombre x={x} /><small>{x.closer}</small></div>
-                <button type="button" className={`ev-res ${RES[x.resultado][1]}`} onClick={() => cargar(x)} aria-label={`Cargar la llamada de ${x.nombre}`}>{x.cerro ? "Compró" : RES[x.resultado][0]}</button>
+                {setter ? (x.resultado === "por_venir" ? <span>Por venir</span> : <Vino x={x} alMarcar={() => pedir(true)} />)
+                  : <button type="button" className={`ev-res ${RES[x.resultado][1]}`} onClick={() => cargar(x)} aria-label={`Cargar la llamada de ${x.nombre}`}>{x.cerro ? "Compró" : RES[x.resultado][0]}</button>}
               </li>))}</ol> : <p className="nota">Hoy no hay llamadas en el calendario.</p>}
           </Desplegable>
           <Desplegable titulo="Próximas" n={proximas.length} extra="Hoy y mañana">
@@ -129,10 +146,9 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
                 <span className={x.confirmada ? "cd-ok" : "cd-falta"}>{x.confirmada ? "Confirmada" : "Sin confirmar"}</span>
               </li>))}</ol> : <p className="nota">Sin llamadas entre hoy y mañana.</p>}
           </Desplegable>
-        </>}
       </div>
 
-      {conLlamadas && <CalendarioClosers recarga={recarga} ahora={ahora} cargar={cargar} />}
+      {!setter && <CalendarioClosers recarga={recarga} ahora={ahora} cargar={cargar} />}
     </>
   );
 }

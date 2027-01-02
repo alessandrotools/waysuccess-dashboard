@@ -12,11 +12,13 @@ interface Cita {
 interface DatosCal { ahora: string; lectura: string | null; closers: string[]; citas: Cita[] }
 type Vista = "dia" | "semana" | "mes";
 
-const TZ = "America/Santiago", HORA = 36e5;
+const TZ = "America/Santiago", HORA = 36e5, ALTO = 98; // cada llamada dura una hora; ALTO = píxeles por hora
 // Un color fijo por closer, que no se repite con rojo, ámbar ni verde (en el tablero significan algo)
 const COLOR: Record<string, string> = { Ale: "#22343b", Luca: "#1f66b0", Natalia: "#7a3fa8", Carlos: "#0b7480", Laura: "#a83a72", "Agustín": "#5a5f1e" };
 const color = (c: string) => ({ "--c": COLOR[c] ?? "#5d7078" }) as CSSProperties;
 const hora = (s: string) => new Date(s).toLocaleTimeString("es", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const hasta = (s: string) => hora(new Date(+new Date(s) + HORA).toISOString());
+const enHoras = (s: string) => { const [h, m] = hora(s).split(":").map(Number); return h + m / 60; };
 const diaDe = (s: string | number) => new Date(s).toLocaleDateString("en-CA", { timeZone: TZ });
 // Las fechas sueltas se mueven a mediodía UTC, así no dependen del huso del equipo
 const dt = (d: string) => new Date(`${d}T12:00:00Z`);
@@ -37,11 +39,27 @@ function estado(x: Cita): [string, string] {
   return x.estado === "no_vino" ? ["No vino", "cd-mal"] : ["Sin resultado", "cd-falta"];
 }
 
-function Tarjeta({ x, choca, cargar, conCloser, amplia }: { x: Cita; choca: boolean; cargar: (l: Llamada) => void; conCloser: boolean; amplia: boolean }) {
+/** Reparte en carriles las llamadas que se cruzan, para que queden una al lado de la otra y cada una en su horario */
+function enCarriles(cs: Cita[]) {
+  const orden = [...cs].sort((a, b) => +new Date(a.inicio) - +new Date(b.inicio) || a.closer.localeCompare(b.closer, "es")), out: { x: Cita; i: number; de: number }[] = [];
+  let grupo: { x: Cita; i: number; de: number }[] = [], fines: number[] = [], fin = 0;
+  const cerrar = () => { grupo.forEach((g) => { g.de = fines.length; }); out.push(...grupo); grupo = []; fines = []; };
+  for (const x of orden) {
+    const t = +new Date(x.inicio);
+    if (t >= fin) cerrar();
+    let i = fines.findIndex((f) => f <= t);
+    if (i < 0) i = fines.length;
+    fines[i] = t + HORA; fin = Math.max(fin, t + HORA); grupo.push({ x, i, de: 1 });
+  }
+  cerrar();
+  return out;
+}
+
+function Tarjeta({ x, choca, cargar, conCloser, amplia, pos }: { x: Cita; choca: boolean; cargar: (l: Llamada) => void; conCloser: boolean; amplia: boolean; pos?: CSSProperties }) {
   const u = ghlContacto(x.contact_id), [t, cls] = estado(x), l = x.llamada;
   return (
-    <article className={`cal-t ${fuera(x) ? "fuera" : ""} ${choca ? "choca" : ""}`} style={color(x.closer)}>
-      <p className="cal-h"><b>{hora(x.inicio)}</b>{conCloser && <span>{x.closer}</span>}</p>
+    <article className={`cal-t ${fuera(x) ? "fuera" : ""} ${choca ? "choca" : ""}`} style={{ ...color(x.closer), ...pos }} title={pos ? `${hora(x.inicio)} a ${hasta(x.inicio)} · ${x.nombre} · ${x.closer} · ${t}${choca ? " · Se pisa con otra" : ""}` : undefined}>
+      <p className="cal-h"><b>{hora(x.inicio)} a {hasta(x.inicio)}</b>{conCloser && <span>{x.closer}</span>}</p>
       {u ? <a href={u} target="_blank" rel="noreferrer">{x.nombre}</a> : <b>{x.nombre}</b>}
       {amplia && <small>{[x.nicho && !/^ninguno/i.test(x.nicho) ? x.nicho : "Fuera del nicho", factura(x.ingresos)].filter(Boolean).join(" · ")}</small>}
       {l && !fuera(x) ? <button type="button" className={`cal-e ${cls}`} onClick={() => cargar(l)} aria-label={`${t}. Cargar la llamada de ${x.nombre}`}>{t}</button> : <span className={`cal-e ${cls}`}>{t}</span>}
@@ -62,13 +80,13 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
   useEffect(() => { const m = matchMedia("(max-width: 900px)"), f = () => setFono(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   useEffect(() => { localStorage.setItem("cal-vista", vista); }, [vista]);
 
-  const hoy = diaDe(ahora), dia = fijo ?? hoy, mes = `${dia.slice(0, 7)}-01`, desde = lunes(mes), hasta = mas(desde, 41);
+  const hoy = diaDe(ahora), dia = fijo ?? hoy, mes = `${dia.slice(0, 7)}-01`, desde = lunes(mes), fondo = mas(desde, 41);
   const pedir = useCallback(async (recalcular: boolean, vivo: () => boolean) => {
-    const { data, error } = await rpcReintento<DatosCal>("control_calendario", { p_desde: desde, p_hasta: hasta, p_recalcular: recalcular });
+    const { data, error } = await rpcReintento<DatosCal>("control_calendario", { p_desde: desde, p_hasta: fondo, p_recalcular: recalcular });
     if (!vivo()) return;
     setErr(error?.message ?? null);
     if (data) setD({ ...data, mes: desde });
-  }, [desde, hasta]);
+  }, [desde, fondo]);
   useEffect(() => {
     let v = true; const vivo = () => v;
     pedir(recarga > 0, vivo);
@@ -97,18 +115,20 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
     : ini.slice(0, 7) === fin.slice(0, 7) ? `${+ini.slice(8)} al ${+fin.slice(8)} de ${txt(fin, { month: "long" })}` : `${+ini.slice(8)} de ${txt(ini, { month: "long" })} al ${+fin.slice(8)} de ${txt(fin, { month: "long" })}`;
   const tarjeta = (x: Cita, conCloser: boolean, amplia: boolean) => <Tarjeta key={x.id} x={x} choca={choques.has(x.id) && !fuera(x)} cargar={cargar} conCloser={conCloser} amplia={amplia} />;
 
-  // Filas por hora que crecen con lo que tienen adentro: dos llamadas a la misma hora se leen completas, una debajo de la otra
+  // Escala de tiempo real: la de 14:30 empieza en la mitad de las 14 y termina en la mitad de las 15. Las que se cruzan van lado a lado
   const grilla = (cols: { k: string; cab: ReactNode; cs: Cita[]; hoy: boolean }[], conCloser: boolean) => {
-    const hs = cols.flatMap((c) => c.cs.map((x) => +hora(x.inicio).slice(0, 2))), a = Math.min(10, ...hs), b = Math.max(20, ...hs), [hh, mm] = hora(new Date(ahora).toISOString()).split(":").map(Number);
+    const hs = cols.flatMap((c) => c.cs.map((x) => enHoras(x.inicio))), a = Math.floor(Math.min(10, ...hs)), b = Math.ceil(Math.max(20, ...hs.map((h) => h + 1))), ya = enHoras(new Date(ahora).toISOString());
+    const puestas = cols.map((c) => enCarriles(c.cs)), carriles = puestas.map((p) => Math.max(1, ...p.map((q) => q.de)));
+    const ancho = conCloser ? carriles.map((n, i) => `minmax(${puestas[i].length ? n * 124 : 64}px, ${puestas[i].length ? n : 0.6}fr)`).join(" ") : carriles.map((n) => `minmax(${n * 170}px, 1fr)`).join(" ");
     return (
-      <div className="cal-caja"><div className="cal-g" style={{ "--n": cols.length } as CSSProperties}>
+      <div className="cal-caja" tabIndex={0} aria-label="Horarios"><div className="cal-g" style={{ gridTemplateColumns: `54px ${ancho}`, "--alto": `${ALTO}px` } as CSSProperties}>
         <span className="cal-esq" />{cols.map((c) => <div key={c.k} className={`cal-c ${c.hoy ? "hoy" : ""}`}>{c.cab}</div>)}
-        {Array.from({ length: b - a + 1 }, (_, i) => a + i).flatMap((h) => [
-          <span key={h} className="cal-hora">{h}:00</span>,
-          ...cols.map((c) => <div key={`${c.k}-${h}`} className={`cal-b ${c.hoy ? "hoy" : ""}`}>
-            {c.hoy && h === hh && <i className="cal-ahora" style={{ top: `${(mm / 60) * 100}%` }} />}
-            {c.cs.filter((x) => +hora(x.inicio).slice(0, 2) === h).map((x) => tarjeta(x, conCloser, !conCloser))}
-          </div>)])}
+        <div className="cal-horas" style={{ height: (b - a) * ALTO }}>{Array.from({ length: b - a }, (_, i) => <span key={i} style={{ top: i * ALTO }}>{a + i}:00</span>)}</div>
+        {cols.map((c, n) => <div key={c.k} className={`cal-b ${c.hoy ? "hoy" : ""}`} style={{ height: (b - a) * ALTO }}>
+          {puestas[n].map(({ x, i, de }) => <Tarjeta key={x.id} x={x} choca={choques.has(x.id) && !fuera(x)} cargar={cargar} conCloser={conCloser} amplia={!conCloser}
+            pos={{ position: "absolute", top: (enHoras(x.inicio) - a) * ALTO + 1, height: ALTO - 3, left: `calc(${(i / de) * 100}% + 2px)`, width: `calc(${100 / de}% - 4px)` }} />)}
+          {c.hoy && ya >= a && ya <= b && <i className="cal-ahora" style={{ top: (ya - a) * ALTO }} />}
+        </div>)}
       </div></div>
     );
   };

@@ -7,7 +7,7 @@ import { diasEntre } from "../../lib/metricas";
 import { Panel, Seg, Tabla, TierDe, num, pct } from "../ui";
 import type { Agenda, Datos, Llamada, Tramo } from "./ControlDiario";
 
-export const EQUIPO = ["Luca", "Carlos", "Natalia"];
+export const EQUIPO = ["Luca", "Ale"]; // Carlos y Natalia salieron el 02-01-2027
 export const META = { asistencia: 0.65, oferta: 0.9, cierre: 0.15, minutos: 5, alarma: 10 }; // plan de enero 30-12
 const TZ = "America/Santiago";
 export const MOMENTOS = ["Agenda clara y promesa de tiempo", "Preguntó quién decide", "Tres situaciones y «¿Por qué?»", "Sus números y su CPM", "Instagram y visitas de 30 días en vivo", "Caso parecido, mostrado",
@@ -40,7 +40,7 @@ export function useGestion(dia: string, reloadKey: number) {
   }, [dia, reloadKey, n]);
   return { g, recargar: useCallback(() => setN((x) => x + 1), []) };
 }
-async function guardar(tipo: string, d: Record<string, unknown>) {
+export async function guardar(tipo: string, d: Record<string, unknown>) {
   const { error } = await supabase.rpc("com_guardar", { p_tipo: tipo, d });
   return error ? (/check constraint/.test(error.message) ? "Hay un dato con formato inválido. El enlace tiene que empezar con https://" : error.message) : null;
 }
