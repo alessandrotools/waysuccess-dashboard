@@ -296,23 +296,26 @@ export function closers(d: DashDatos, f: Filtros, from: string, to: string) {
 }
 
 // ───────────────────────── Seguimientos ─────────────────────────
-export interface FilaSeg { id: string; contact_id: string | null; nombre: string | null; telefono: string | null; closer: string | null; producto: Producto; tier: string | null; etapa: string; motivo: string | null; fecha_llamada: string | null; proximo: string | null; dias_en_etapa: number | null; estado: "vencido" | "sin fecha" | "hoy" | "ok"; persona: string }
+export interface FilaSeg { id: string; contact_id: string | null; nombre: string | null; telefono: string | null; closer: string | null; producto: Producto; tier: string | null; etapa: string; motivo: string | null; fecha_llamada: string | null; proximo: string | null; dias_en_etapa: number | null; estado: "vencido" | "sin fecha" | "hoy" | "ok"; persona: string; abierta: boolean }
+// 02-01-2027 (Agustín: «vamos a meter TODO ahí»): todas las oportunidades, no solo P5/P3/P1. Primero lo que hay que trabajar; «No Califica» al final.
+export const ETAPAS_LISTA = ["P5 - Compra este mes", "P3 - Interés pero no puede ahora", "P1 - No tiene interés en este momento", "Nueva Oportunidad", "Intento de Triaje", "Llamada Confirmada", "No Show", "Canceladas", "Reserva", "Cerrado - Contrato", "No Califica"];
 export function seguimientos(d: DashDatos, f: Filtros): FilaSeg[] {
   const hoy = hoyISO();
-  const rango = (e: string) => ["P5 - Compra este mes", "P3 - Interés pero no puede ahora", "P1 - No tiene interés en este momento"].indexOf(e);
+  const enSeguimiento = (o: Opp) => o.status === "open" && (ETAPAS_SEGUIMIENTO as readonly string[]).includes(o.etapa);
   const filas = d.opps
-    .filter((o) => o.status === "open" && (ETAPAS_SEGUIMIENTO as readonly string[]).includes(o.etapa) && pasa(o, f))
+    .filter((o) => pasa(o, f))
     .map((o): FilaSeg => {
       const p = o.proximo_seguimiento;
       return {
         id: o.id, contact_id: o.contact_id, nombre: o.nombre, telefono: o.telefono, closer: o.closer, producto: o.producto, tier: o.tier, etapa: o.etapa,
-        motivo: o.motivo, fecha_llamada: o.primera_llamada, proximo: p, persona: o.persona,
+        motivo: o.motivo, fecha_llamada: o.primera_llamada, proximo: p, persona: o.persona, abierta: o.status === "open",
         dias_en_etapa: o.cambio_etapa ? diasEntre(o.cambio_etapa.slice(0, 10), hoy) : null,
-        estado: !p ? "sin fecha" : p < hoy ? "vencido" : p === hoy ? "hoy" : "ok",
+        estado: !p && !enSeguimiento(o) ? "ok" : !p ? "sin fecha" : p < hoy ? "vencido" : p === hoy ? "hoy" : "ok",
       };
     });
-  const grupo = (x: FilaSeg) => (x.estado === "vencido" || x.estado === "sin fecha" ? 0 : 1);
-  return filas.sort((a, b) => grupo(a) - grupo(b) || (rango(a.etapa) + 1 || 9) - (rango(b.etapa) + 1 || 9) || (b.dias_en_etapa ?? 0) - (a.dias_en_etapa ?? 0));
+  const grupo = (x: FilaSeg) => (x.estado === "vencido" || x.estado === "sin fecha" ? 0 : x.abierta && (ETAPAS_SEGUIMIENTO as readonly string[]).includes(x.etapa) ? 1 : 2);
+  const rango = (x: FilaSeg) => ETAPAS_LISTA.indexOf(x.etapa) + 1 || 99;
+  return filas.sort((a, b) => grupo(a) - grupo(b) || rango(a) - rango(b) || (b.dias_en_etapa ?? 0) - (a.dias_en_etapa ?? 0));
 }
 // Top objeciones de los leads de la tabla (28-11: del pipeline). Sale del motivo de la oportunidad en GHL
 // (Motivo de pérdida · Motivo de no venta - Seguimiento Caliente · Razón de Seguimiento General). Cuenta LEADS con ese motivo.

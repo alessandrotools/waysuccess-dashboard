@@ -2,14 +2,16 @@
 // Se filtra por closer, se agrega a alguien que no vino por agenda y se cambia nivel o fecha ahí mismo. Guarda en GHL (función seguimientos).
 import { useEffect, useMemo, useState } from "react";
 import { llamar } from "../../lib/fathom";
-import { CLOSERS, ETAPAS_SEGUIMIENTO, seguimientos, topObjeciones, type DashDatos, type Filtros } from "../../lib/metricas";
+import { CLOSERS, ETAPAS_LISTA, seguimientos, verEtapa, topObjeciones, type DashDatos, type Filtros } from "../../lib/metricas";
 import { Barras, C, ChipTier, Panel, Seg, Tabla, fecha, ghlContacto, num, pct } from "../ui";
 
 const NIVEL: Record<string, string> = { "P5 - Compra este mes": "P5", "P3 - Interés pero no puede ahora": "P3", "P1 - No tiene interés en este momento": "P1" };
 const ETAPA_DE: Record<string, string> = Object.fromEntries(Object.entries(NIVEL).map(([e, n]) => [n, e]));
 const TXT: Record<string, string> = { P5: "P5 · Caliente", P3: "P3 · A futuro", P1: "P1 · No interesado" };
-const ver = (e: string) => TXT[NIVEL[e]] ?? e;
-const OTROS = "Por reasignar"; // leads de quienes ya no toman llamadas
+const ver = (e: string) => TXT[NIVEL[e]] ?? verEtapa(e);
+const NIVELES = Object.keys(NIVEL), OTRAS = ETAPAS_LISTA.filter((e) => !NIVEL[e]);
+const FIJAS = ["Reserva", "Cerrado - Contrato"]; // se cambian solo en GHL
+const OTROS = "Otros"; // leads de quienes ya no toman llamadas o sin closer
 interface Cambio { etapa?: string; proximo?: string | null }
 
 export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; setCloser: (c: string) => void }) {
@@ -37,11 +39,12 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
   return (
     <div className="tab-col">
       <div className="sg-barra"><Seg label="Nivel" value={etapa} onChange={setEtapa}
-        options={[["Todos", `Todos · ${todas.length}`], ...ETAPAS_SEGUIMIENTO.map((e) => [e, `${ver(e)} · ${todas.filter((x) => x.etapa === e).length}`] as const)] as const} />
+        options={[["Todos", `Todos · ${todas.length}`], ...NIVELES.map((e) => [e, `${ver(e)} · ${todas.filter((x) => x.etapa === e).length}`] as const)] as const} />
+        <select className={`fl ${OTRAS.includes(etapa) ? "on" : ""}`} aria-label="Otra etapa" value={OTRAS.includes(etapa) ? etapa : ""} onChange={(e) => setEtapa(e.target.value)}><option value="" disabled hidden>Otra etapa</option>{OTRAS.map((e) => <option key={e} value={e}>{`${ver(e)} · ${todas.filter((x) => x.etapa === e).length}`}</option>)}</select>
         <button className="primary" onClick={() => setAgregar(true)}>Agregar lead</button></div>
       {aviso && <p className={aviso.error ? "error" : "cd-ok"} role="status">{aviso.t}</p>}
       <div className="fila-70-30">
-        <Panel className="lleno" titulo={`Seguimientos · ${filas.length}`} extra={<span className="muted">Cambia el nivel o la fecha aquí y queda en GHL. Primero, vencidos y sin fecha</span>}>
+        <Panel className="lleno" titulo={`${etapa === "Todos" ? "Todas las oportunidades" : ver(etapa)} · ${filas.length}`} extra={<span className="muted">Cambia el nivel o la fecha aquí y queda en GHL. Primero, vencidos y sin fecha</span>}>
           <Tabla
             rows={filas}
             porPagina={12}
@@ -52,27 +55,28 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
               { k: "t", label: "Teléfono", get: (x) => { const u = ghlContacto(x.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer">{x.telefono ?? "—"}</a> : x.telefono ?? "—"; } },
               { k: "c", label: "Closer", get: (x) => x.closer ?? "—" },
               { k: "ti", label: "Tier", get: (x) => <ChipTier t={x.tier} /> },
-              { k: "e", label: "Nivel", get: (x) => (NIVEL[x.etapa]
-                ? <select className="sg-campo" aria-label={`Nivel de ${x.nombre ?? "lead"}`} value={NIVEL[x.etapa]} onChange={(e) => editar(x.id, { nivel: e.target.value })}>{Object.keys(TXT).map((n) => <option key={n} value={n}>{TXT[n]}</option>)}</select>
-                : ver(x.etapa)) },
+              { k: "e", label: "Nivel", get: (x) => (x.abierta && !FIJAS.includes(x.etapa)
+                ? <select className="sg-campo" aria-label={`Nivel de ${x.nombre ?? "lead"}`} value={NIVEL[x.etapa] ?? ""} onChange={(e) => editar(x.id, { nivel: e.target.value })}>{!NIVEL[x.etapa] && <option value="" disabled>{ver(x.etapa)}</option>}{Object.keys(TXT).map((n) => <option key={n} value={n}>{TXT[n]}</option>)}</select>
+                : x.abierta || x.etapa === "Cerrado - Contrato" ? ver(x.etapa) : `${ver(x.etapa)} (perdida)`) },
               { k: "m", label: "Motivo", align: "l", get: (x) => <span className="recorte" title={x.motivo ?? ""}>{x.motivo ?? "—"}</span> },
               { k: "f", label: "Llamada", get: (x) => fecha(x.fecha_llamada) },
-              { k: "pr", label: "Próximo seguimiento", get: (x) => <Fecha key={`${x.id}${x.proximo}`} valor={x.proximo} nombre={x.nombre} guardar={(v) => editar(x.id, { proximo: v })} />, cls: (x) => `estado-${x.estado.replace(" ", "-")}` },
+              { k: "pr", label: "Próximo seguimiento", get: (x) => !x.abierta ? fecha(x.proximo) : <Fecha key={`${x.id}${x.proximo}`} valor={x.proximo} nombre={x.nombre} guardar={(v) => editar(x.id, { proximo: v })} />, cls: (x) => `estado-${x.estado.replace(" ", "-")}` },
               { k: "d", label: "Días en etapa", get: (x) => num(x.dias_en_etapa) },
             ]}
-            vacio="Sin leads en seguimiento con estos filtros"
+            vacio="Sin oportunidades con estos filtros"
           />
         </Panel>
         <div className="tab-col">
           <Panel titulo="Closer × nivel">
             <div className="tabla-scroll">
               <table className="t2 matriz">
-                <thead><tr><th className="l">Closer</th>{ETAPAS_SEGUIMIENTO.map((e) => <th key={e}>{ver(e)}</th>)}<th>Total</th></tr></thead>
+                <thead><tr><th className="l">Closer</th>{NIVELES.map((e) => <th key={e}>{NIVEL[e]}</th>)}<th>Otras</th><th>Total</th></tr></thead>
                 <tbody>
                   {closersM.map((c) => (
                     <tr key={c}>
                       <td className="l">{c}</td>
-                      {ETAPAS_SEGUIMIENTO.map((e) => <td key={e}>{c === OTROS ? cuenta(c, e) || "·" : <button className="link" onClick={() => { setCloser(c); setEtapa(e); }}>{cuenta(c, e) || "·"}</button>}</td>)}
+                      {NIVELES.map((e) => <td key={e}>{c === OTROS ? cuenta(c, e) || "·" : <button className="link" onClick={() => { setCloser(c); setEtapa(e); }}>{cuenta(c, e) || "·"}</button>}</td>)}
+                      <td>{cuenta(c, null) - NIVELES.reduce((t, e) => t + cuenta(c, e), 0) || "·"}</td>
                       <td>{c === OTROS ? <b>{cuenta(c, null)}</b> : <button className="link" onClick={() => { setCloser(c); setEtapa("Todos"); }}><b>{cuenta(c, null)}</b></button>}</td>
                     </tr>
                   ))}
