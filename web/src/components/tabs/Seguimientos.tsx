@@ -2,14 +2,14 @@
 // Se filtra por closer, se agrega a alguien que no vino por agenda y se cambia nivel o fecha ahí mismo. Guarda en GHL (función seguimientos).
 import { useEffect, useMemo, useState } from "react";
 import { llamar } from "../../lib/fathom";
-import { ETAPAS_SEGUIMIENTO, seguimientos, topObjeciones, type DashDatos, type Filtros } from "../../lib/metricas";
+import { CLOSERS, ETAPAS_SEGUIMIENTO, seguimientos, topObjeciones, type DashDatos, type Filtros } from "../../lib/metricas";
 import { Barras, C, ChipTier, Panel, Seg, Tabla, fecha, ghlContacto, num, pct } from "../ui";
 
 const NIVEL: Record<string, string> = { "P5 - Compra este mes": "P5", "P3 - Interés pero no puede ahora": "P3", "P1 - No tiene interés en este momento": "P1" };
 const ETAPA_DE: Record<string, string> = Object.fromEntries(Object.entries(NIVEL).map(([e, n]) => [n, e]));
 const TXT: Record<string, string> = { P5: "P5 · Caliente", P3: "P3 · A futuro", P1: "P1 · No interesado" };
 const ver = (e: string) => TXT[NIVEL[e]] ?? e;
-const CLOSERS = ["Luca", "Ale"]; // los que tienen usuario en GHL (función seguimientos)
+const OTROS = "Por reasignar"; // leads de quienes ya no toman llamadas
 interface Cambio { etapa?: string; proximo?: string | null }
 
 export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; setCloser: (c: string) => void }) {
@@ -30,8 +30,9 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
   const sinCloser = useMemo(() => seguimientos(dd, { ...f, closer: "Todos" }), [dd, f]);
   const filas = etapa === "Todos" ? todas : todas.filter((x) => x.etapa === etapa);
   const obj = useMemo(() => topObjeciones(d, new Set(filas.map((x) => x.persona))), [d, filas]);
-  const closersM = [...new Set(sinCloser.map((x) => x.closer ?? "Sin closer"))].sort();
-  const cuenta = (c: string | null, e: string | null) => sinCloser.filter((x) => (c == null || (x.closer ?? "Sin closer") === c) && (e == null || x.etapa === e)).length;
+  const grupo = (c: string | null) => (c && CLOSERS.includes(c) ? c : OTROS);
+  const closersM = [...CLOSERS, OTROS].filter((c) => sinCloser.some((x) => grupo(x.closer) === c));
+  const cuenta = (c: string | null, e: string | null) => sinCloser.filter((x) => (c == null || grupo(x.closer) === c) && (e == null || x.etapa === e)).length;
 
   return (
     <div className="tab-col">
@@ -71,8 +72,8 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
                   {closersM.map((c) => (
                     <tr key={c}>
                       <td className="l">{c}</td>
-                      {ETAPAS_SEGUIMIENTO.map((e) => <td key={e}><button className="link" onClick={() => { setCloser(c); setEtapa(e); }}>{cuenta(c, e) || "·"}</button></td>)}
-                      <td><button className="link" onClick={() => { setCloser(c); setEtapa("Todos"); }}><b>{cuenta(c, null)}</b></button></td>
+                      {ETAPAS_SEGUIMIENTO.map((e) => <td key={e}>{c === OTROS ? cuenta(c, e) || "·" : <button className="link" onClick={() => { setCloser(c); setEtapa(e); }}>{cuenta(c, e) || "·"}</button>}</td>)}
+                      <td>{c === OTROS ? <b>{cuenta(c, null)}</b> : <button className="link" onClick={() => { setCloser(c); setEtapa("Todos"); }}><b>{cuenta(c, null)}</b></button>}</td>
                     </tr>
                   ))}
                 </tbody>

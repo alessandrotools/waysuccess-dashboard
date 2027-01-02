@@ -246,14 +246,18 @@ export function variacion(kind: Kind, a: number | null, b: number | null): { txt
 }
 
 // ───────────────────────── Opciones de filtros (salen de los datos, no a mano) ─────────────────────────
-export function opcionesFiltros(d: DashDatos) {
+// Los que toman llamadas hoy (Agustín, 02-01-2027): lo único que se ofrece en el filtro Closer. Los números de los que salieron siguen en Equipo y en «Todos».
+export const CLOSERS = ["Luca", "Ale"];
+export function opcionesFiltros(_d: DashDatos) {
+  return { closers: CLOSERS, tiers: ["Nicho", "T1", "T2", "T3", "T4", "Fuera"], fuentes: [...FUENTES] };
+}
+function closersConHistorial(d: DashDatos) {
   const closers = new Set<string>();
   for (const l of d.llamadas) if (l.closer && l.fecha >= FECHA_INICIO_DATOS) closers.add(l.closer);
   for (const o of ganadas(d)) if (o.closer) closers.add(o.closer);
   const orden = ["Luca", "Jenny", "Mileces", "Ale"];
-  const lista = [...closers].filter((c) => d.equipo.some((e) => e.nombre === c && e.activo) || orden.includes(c))
+  return [...closers].filter((c) => d.equipo.some((e) => e.nombre === c && e.activo) || orden.includes(c))
     .sort((a, b) => (orden.indexOf(a) + 1 || 99) - (orden.indexOf(b) + 1 || 99));
-  return { closers: lista, tiers: ["Nicho", "T1", "T2", "T3", "T4", "Fuera"], fuentes: [...FUENTES] };
 }
 
 // ───────────────────────── Equipo · Closers ─────────────────────────
@@ -280,7 +284,7 @@ export function closers(d: DashDatos, f: Filtros, from: string, to: string) {
   const L = leads(d);
   const metas = metasCloser(d);
   const abiertos = d.opps.filter((o) => o.status === "open" && (ETAPAS_SEGUIMIENTO as readonly string[]).includes(o.etapa));
-  return opcionesFiltros(d).closers
+  return closersConHistorial(d)
     .filter((c) => f.closer === "Todos" || c === f.closer)
     .map((c) => {
       const b = bloque(d, { ...f, closer: c }, from, to, {}, L);
