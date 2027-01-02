@@ -94,8 +94,10 @@ function rangeFor(p: Preset): [string, string] {
 // 16-11 (dueño): fuera Tendencias, Ciclo, Clientes, Números, Gráficos y Hoy (Hoy ya es un filtro de período)
 type Tab = "funnel" | "oferta" | "diario" | "resumen" | "equipo" | "seguimientos" | "metas" | "cobranza" | "ads" | "organico" | "centro";
 const TABS: [Tab, string][] = [
-  ["resumen", "Inicio"], ["oferta", "Oferta"], ["diario", "Comercial"], ["equipo", "Equipo"], ["seguimientos", "Seguimientos"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Anuncios"], ["funnel", "Funnel"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
+  ["resumen", "Inicio"], ["oferta", "Oferta"], ["diario", "En vivo"], ["seguimientos", "Seguimientos"], ["equipo", "Equipo"], ["metas", "Metas"], ["cobranza", "Cobranza"], ["ads", "Anuncios"], ["funnel", "Funnel"], ["organico", "Orgánico"], ["centro", "Centro comercial"],
 ];
+// 02-01-2027 (Agustín): el menú queda en Comercial y Marketing; lo demás va adentro. Inicio y Oferta salen del menú (el código queda).
+const GRUPOS: [string, Tab[]][] = [["Inicio", ["resumen", "oferta"]], ["Comercial", ["diario", "seguimientos", "equipo", "metas", "cobranza", "centro"]], ["Marketing", ["ads", "funnel", "organico"]]];
 const SIN_PERIODO: Tab[] = ["centro", "diario"]; // Comercial usa el mismo período, pero lo muestra solo en las vistas que lo usan
 
 // ───────── Estado en la URL (filtros, pestaña y período se comparten con el enlace) ─────────
@@ -103,12 +105,12 @@ function leerURL() {
   const q = new URLSearchParams(location.search);
   const pq0 = q.get("p") ?? "", pq = (pq0 === "lastmonth" ? mesesAnteriores()[0] ?? "month" : pq0) as Preset;
   const dia = q.get("tab") === "diario" && !pq0 ? q.get("dia") ?? "" : ""; // enlaces viejos del calendario: ?tab=diario&dia=2026-12-28
-  const preset: Preset = /^\d{4}-\d\d-\d\d$/.test(dia) ? "custom" : q.get("tab") === "diario" && !pq0 ? "today" : pq === "custom" || esMes(pq) || [...RAPIDOS, ...OTROS].some(([k]) => k === pq) ? pq : "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
+  const preset: Preset = /^\d{4}-\d\d-\d\d$/.test(dia) ? "custom" : pq === "custom" || esMes(pq) || [...RAPIDOS, ...OTROS].some(([k]) => k === pq) ? pq : "month"; // 30-12: abre en el mes; con Hoy salía todo en cero
   const [f0, t0] = dia && preset === "custom" ? [dia, dia] : rangeFor(preset === "custom" ? "today" : preset);
-  const viejo: Record<string, Tab> = { comercial: "resumen" };
+  const viejo: Record<string, Tab> = { comercial: "diario", resumen: "diario", oferta: "diario" };
   const tabQ = q.get("tab") ?? "";
   return {
-    tab: (viejo[tabQ] ?? (TABS.some(([k]) => k === tabQ) ? tabQ : "resumen")) as Tab,
+    tab: (viejo[tabQ] ?? (TABS.some(([k]) => k === tabQ) ? tabQ : "diario")) as Tab,
     preset, conPeriodo: !!pq0 || !!dia,
     from: preset === "custom" ? clamp(q.get("desde") || f0) : f0,
     to: preset === "custom" ? q.get("hasta") || t0 : t0,
@@ -165,16 +167,16 @@ export function Dashboard({ email }: { email: string }) {
   // Closer: solo sus números (Equipo filtrado a él) + sus seguimientos y cobranza. Laura (finanzas): lo operativo,
   // hasta que Rod lo monte en su project tracker.
   const PORROL: Record<string, Tab[]> = {
-    owner: vistaTotal ? ["resumen", "oferta", "diario", "equipo", "seguimientos", "ads", "funnel", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
-    closer: ["diario", "equipo", "seguimientos", "cobranza"],
-    finanzas: ["diario", "equipo", "seguimientos", "metas", "cobranza"],
+    owner: vistaTotal ? ["diario", "seguimientos", "equipo", "ads", "funnel", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
+    closer: ["diario", "seguimientos", "equipo", "cobranza"],
+    finanzas: ["diario", "seguimientos", "equipo", "metas", "cobranza"],
   };
   const permitidas = PORROL[rol ?? ""] ?? [];
   const tabs = TABS.filter(([k]) => permitidas.includes(k)).map(([k, l]) => [k, rol === "closer" && k === "equipo" ? "Mis números" : k === "diario" && rol === "closer" ? "Mis llamadas" : k === "diario" && rol === "finanzas" ? "Mis agendas" : l] as [Tab, string]);
-  // Closers y Laura entran directo a sus llamadas de hoy; si no tocaron el período, las demás pestañas siguen abriendo en el mes
-  const solo = useRef(false);
-  const elegirPreset = (p: Preset) => { solo.current = false; setPreset(p); };
-  useEffect(() => { if (rol && vistaLista && !permitidas.includes(tab) && permitidas.length) { setTab(permitidas[0]); if (permitidas[0] === "diario" && !ini.conPeriodo) { solo.current = true; setPreset("today"); } } }, [rol, vistaTotal, vistaLista]); // eslint-disable-line react-hooks/exhaustive-deps
+  const grupos = GRUPOS.map(([g, ks]) => [g, tabs.filter(([k]) => ks.includes(k))] as const).filter(([, ts]) => ts.length);
+  const dentro = grupos.find(([, ts]) => ts.some(([k]) => k === tab))?.[1] ?? [];
+  const ir = (k: Tab) => { setTab(k); scrollTo(0, 0); };
+  useEffect(() => { if (rol && vistaLista && !permitidas.includes(tab) && permitidas.length) setTab(permitidas[0]); }, [rol, vistaTotal, vistaLista]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (preset !== "custom") setRange(rangeFor(preset)); }, [preset]);
 
@@ -249,9 +251,9 @@ export function Dashboard({ email }: { email: string }) {
   const periodo = (
     <>
       <span className="seg" role="group" aria-label="Período">
-        {RAPIDOS.map(([p, l]) => <button key={p} aria-pressed={preset === p} className={preset === p ? "on" : ""} onClick={() => elegirPreset(p)}>{l}</button>)}
+        {RAPIDOS.map(([p, l]) => <button key={p} aria-pressed={preset === p} className={preset === p ? "on" : ""} onClick={() => setPreset(p)}>{l}</button>)}
       </span>
-      <select className={`fl ${RAPIDOS.some(([p]) => p === preset) ? "" : "on"}`} aria-label="Otro período" value={RAPIDOS.some(([p]) => p === preset) ? "" : preset} onChange={(e) => elegirPreset(e.target.value as Preset)}>
+      <select className={`fl ${RAPIDOS.some(([p]) => p === preset) ? "" : "on"}`} aria-label="Otro período" value={RAPIDOS.some(([p]) => p === preset) ? "" : preset} onChange={(e) => setPreset(e.target.value as Preset)}>
         <option value="" disabled hidden>Otro período</option>
         <optgroup label="Meses">{mesesAnteriores().map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}</optgroup>
         <optgroup label="Más">{OTROS.map(([p, l]) => <option key={p} value={p}>{l}</option>)}<option value="custom">Elegir fechas</option></optgroup>
@@ -271,7 +273,7 @@ export function Dashboard({ email }: { email: string }) {
       <aside className="menu">
         <span className="marca"><Logo /></span>
         <nav role="tablist" aria-label="Sección">
-          {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); if (solo.current) setPreset(k === "diario" ? "today" : "month"); scrollTo(0, 0); }}>{l}</button>)}
+          {grupos.map(([g, ts]) => { const on = ts.some(([k]) => k === tab); return <button key={g} role="tab" aria-selected={on} className={on ? "on" : ""} onClick={() => on || ir(ts[0][0])}>{g}</button>; })}
         </nav>
         <div className="cuenta">
           <span title={`GHL: ${ultima}`}>{prog ? `GHL ${prog.ghl} Meta ${prog.meta} Cálculo ${prog.calc}` : <>GHL {ultimaAct ? fechaHora(ultimaAct) : ultima}{esOwner && d?.sync?.meta && <><br />Anuncios {fechaHora(d.sync.meta)}</>}</>}</span>
@@ -281,6 +283,7 @@ export function Dashboard({ email }: { email: string }) {
         </div>
       </aside>
       <div className="lienzo">
+      {!EMBED && dentro.length > 1 && <nav className="sub-nav" role="tablist" aria-label="Vistas">{dentro.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => ir(k)}>{l}</button>)}</nav>}
       <header>
         <div className="barra-2">
           {!SIN_PERIODO.includes(tab) && tab !== "seguimientos" && periodo}

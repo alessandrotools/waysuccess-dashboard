@@ -304,3 +304,6 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 .sg-form { display: grid; gap: 12px; } .sg-form label { display: grid; gap: 5px; font-weight: 600; }
 .sg-form input, .sg-form select, .sg-form textarea { font: inherit; font-weight: 400; width: 100%; color: var(--text); background: #fff; border: 1px solid var(--axis); border-radius: 8px; padding: 9px 11px; color-scheme: light; }
 @media (max-width: 720px) { .sg-form input, .sg-form select, .sg-form textarea, .t2 .sg-campo { font-size: 16px; } .sg-barra .primary { margin-left: 0; width: 100%; } }
+.sub-nav { display: flex; gap: 22px; overflow-x: auto; border-bottom: 1px solid var(--axis); margin-bottom: 14px; }
+.sub-nav button { font: inherit; font-size: 15.5px; font-weight: 500; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-2); padding: 8px 0 9px; min-height: 42px; cursor: pointer; }
+.sub-nav button:hover { color: var(--text); } .sub-nav button.on { color: var(--text); font-weight: 700; border-bottom-color: var(--text); }
