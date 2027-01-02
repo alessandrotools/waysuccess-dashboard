@@ -280,6 +280,10 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 .cal-h { margin: 0; display: flex; gap: 7px; color: var(--c); font-size: 13px; font-weight: 600; } .cal-h b { font-variant-numeric: tabular-nums; }
 .cal-e { font: inherit; font-size: 12.5px; font-weight: 600; } button.cal-e { border: 1px solid var(--axis); background: #fff; border-radius: 6px; padding: 3px 8px; margin-top: 3px; cursor: pointer; } button.cal-e:not([class*="cd-"]) { color: var(--text); }
 .cal-b .cal-t { overflow: hidden; align-content: start; grid-auto-rows: max-content; gap: 0; padding: 5px 7px; line-height: 1.25; box-shadow: 0 0 0 1px #fff; } .cal-b .cal-t > * { max-width: 100%; } .cal-b .cal-t > a, .cal-b .cal-t > b, .cal-b .cal-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cal-b .cal-h { flex-wrap: wrap; gap: 0 7px; } .cal-b button.cal-e { padding: 1px 7px; margin-top: 2px; }
+/* Botón para entrar al Meet: calendario y listas de «En vivo» */
+a.meet, .cal-t > a.meet, .ev-li a.meet { display: inline-flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 650; line-height: 1.2; color: #fff; background: var(--text); border-radius: 6px; padding: 5px 10px; margin-top: 4px; text-decoration: none; white-space: nowrap; } a.meet:hover { text-decoration: underline; }
+.cal-b .cal-t > a.meet { padding: 3px 8px; margin-top: 3px; overflow: visible; }
+.ev-fin { display: grid; justify-items: end; gap: 2px; font-size: 14px; }
 .cal-t.choca { outline: 2px solid var(--rojo); outline-offset: -2px; }
 .cal-t.fuera, .cal-x.fuera { opacity: 0.62; } .cal-t.fuera > a, .cal-x.fuera { text-decoration: line-through; }
 .cal-m { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: solid var(--border); border-width: 1px 0 0 1px; }
@@ -293,6 +297,7 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
   .cal { padding: 14px 12px; } .cal-nav { flex-wrap: wrap; } .cal-nav h2 { margin: 0 0 4px; font-size: 20px; flex: 1 0 100%; order: -1; } .cal-nav .btn-filtros { min-height: 42px; min-width: 46px; } .cal-cab .seg button { min-height: 38px; }
   .cal-f { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 2px 12px; } .cal-r .link { display: block; margin: 4px 0 0; } .cal-f button { flex: none; min-height: 42px; }
   .cal-l { display: grid; gap: 8px; } .cal-l .cal-t { padding: 10px 12px; font-size: 15.5px; gap: 2px; } .cal-l .cal-h { font-size: 14.5px; } .cal-l .cal-e, .cal-l small { font-size: 14px; } .cal-l button.cal-e { padding: 9px 12px; margin-top: 6px; }
+  .cal-l .cal-t > a.meet, .ev-li a.meet { font-size: 15px; min-height: 44px; padding: 0 16px; margin-top: 8px; }
   .cal-ld h3 { margin: 8px 0 8px; font-size: 16px; }
   .cal-d { min-height: 62px; padding: 0; } .cal-n { width: 100%; min-height: 36px; padding: 4px 6px; display: flex; justify-content: space-between; border-radius: 0; } .cal-n em { font-style: normal; font-weight: 500; color: var(--muted); } .cal-d.hoy .cal-n em { color: #fff; } .cal-p { display: flex; flex-wrap: wrap; gap: 3px; padding: 2px 6px 6px; pointer-events: none; }
 }

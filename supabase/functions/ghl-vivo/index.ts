@@ -79,9 +79,10 @@ async function leer() {
   const citas = (cal.events ?? []).filter((a: any) => a.contactId).map((a: any) => ({
     id: a.id, contact_id: a.contactId, calendar_id: a.calendarId, status: a.appointmentStatus ?? a.appoinmentStatus, start_time: a.startTime,
     date_added: a.dateAdded, assigned_user_id: a.assignedUserId ?? null, deleted: !!a.deleted, synced_at: ahora,
+    meet: /^https:\/\//.test(a.address ?? "") ? a.address : null, // cambia al pasar la cita a otro closer
   }));
-  const ca = new Map((citas.length ? bien(await sb.from("ghl_appointments").select("id,contact_id,calendar_id,status,start_time,assigned_user_id,deleted").in("id", citas.map((c: any) => c.id)), "citas") ?? [] : []).map((a: any) => [a.id, a]));
-  const citasN = citas.filter((c: any) => { const g: any = ca.get(c.id); return !g || g.status !== c.status || t(g.start_time) !== t(c.start_time) || g.assigned_user_id !== c.assigned_user_id || g.deleted !== c.deleted || g.calendar_id !== c.calendar_id; });
+  const ca = new Map((citas.length ? bien(await sb.from("ghl_appointments").select("id,contact_id,calendar_id,status,start_time,assigned_user_id,deleted,meet").in("id", citas.map((c: any) => c.id)), "citas") ?? [] : []).map((a: any) => [a.id, a]));
+  const citasN = citas.filter((c: any) => { const g: any = ca.get(c.id); return !g || g.status !== c.status || t(g.start_time) !== t(c.start_time) || g.assigned_user_id !== c.assigned_user_id || g.deleted !== c.deleted || g.calendar_id !== c.calendar_id || g.meet !== c.meet; });
 
   // 3) Oportunidades que cambiaron desde la última lectura
   const fila = (o: any) => ({

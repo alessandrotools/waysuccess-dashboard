@@ -8,7 +8,7 @@ import { tiempo } from "../../lib/format";
 import { Kpi, ghlContacto, num, pct } from "../ui";
 import { sinBajas, type Llamada, type Tramo } from "./ControlDiario";
 import { META, guardar } from "./Gestion";
-import { CalendarioClosers } from "./CalendarioClosers";
+import { CalendarioClosers, Meet } from "./CalendarioClosers";
 
 interface Espera { id: string; contact_id: string; nombre: string; closer: string; entro: string; llamada: string; nacio_en_intento: boolean }
 interface Proxima { id: string; contact_id: string; nombre: string; inicio: string; closer: string; confirmada: boolean }
@@ -16,7 +16,7 @@ interface Contacto { n: number; promedio: number | null; mediana: number | null 
 interface Vivo {
   rol: "manager" | "closer" | "setter"; ahora: string; foto: string | null; dia: string;
   lectura: { at: string | null; ok: boolean | null; error: string | null; etapas_nuevas: string[] | null };
-  llamadas: Llamada[]; proximas: Proxima[]; tramos: Tramo[]; esperando: Espera[]; contacto: { hoy: Contacto; sem: Contacto };
+  llamadas: Llamada[]; meets?: Record<string, string>; proximas: Proxima[]; tramos: Tramo[]; esperando: Espera[]; contacto: { hoy: Contacto; sem: Contacto };
   numeros: { nuevas: number; contactadas: number; en60: number; triajes: number; intentos: number; hoy: number; confirmadas: number };
 }
 
@@ -135,8 +135,9 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
               <li key={x.id}>
                 <strong>{hora(x.inicio)}</strong>
                 <div><Nombre x={x} /><small>{x.closer}</small></div>
-                {setter ? (x.resultado === "por_venir" ? <span>Por venir</span> : <Vino x={x} alMarcar={() => pedir(true)} />)
+                <div className="ev-fin">{setter ? (x.resultado === "por_venir" ? <span>Por venir</span> : <Vino x={x} alMarcar={() => pedir(true)} />)
                   : <button type="button" className={`ev-res ${RES[x.resultado][1]}`} onClick={() => cargar(x)} aria-label={`Cargar la llamada de ${x.nombre}`}>{x.cerro ? "Compró" : RES[x.resultado][0]}</button>}
+                  {x.resultado !== "reprogramada" && <Meet url={v.meets?.[x.id]} nombre={x.nombre} inicio={x.inicio} />}</div>
               </li>))}</ol> : <p className="nota">Hoy no hay llamadas en el calendario.</p>}
           </Desplegable>
           <Desplegable titulo="Próximas" n={proximas.length} extra="Hoy y mañana">
@@ -144,7 +145,8 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
               <li key={x.id}>
                 <strong>{cuando(x.inicio, ahora)}</strong>
                 <div><Nombre x={x} /><small>{x.closer}</small></div>
-                <span className={x.confirmada ? "cd-ok" : "cd-falta"}>{x.confirmada ? "Confirmada" : "Sin confirmar"}</span>
+                <div className="ev-fin"><span className={x.confirmada ? "cd-ok" : "cd-falta"}>{x.confirmada ? "Confirmada" : "Sin confirmar"}</span>
+                  <Meet url={v.meets?.[x.id]} nombre={x.nombre} inicio={x.inicio} /></div>
               </li>))}</ol> : <p className="nota">Sin llamadas entre hoy y mañana.</p>}
           </Desplegable>
       </div>

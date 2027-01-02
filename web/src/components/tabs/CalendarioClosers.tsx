@@ -6,13 +6,13 @@ import { Seg, ghlContacto, num } from "../ui";
 import { sinBajas, type Llamada } from "./ControlDiario";
 
 interface Cita {
-  id: string; contact_id: string; nombre: string; inicio: string; closer: string; ingresos: string | null; nicho: string | null; etapa: string | null;
+  id: string; contact_id: string; nombre: string; inicio: string; closer: string; ingresos: string | null; nicho: string | null; etapa: string | null; meet: string | null;
   estado: Llamada["resultado"] | "cancelada"; confirmo: "equipo" | "whatsapp" | null; califica: boolean; llamada: Llamada | null;
 }
 interface DatosCal { ahora: string; lectura: string | null; closers: string[]; citas: Cita[] }
 type Vista = "dia" | "semana" | "mes";
 
-const TZ = "America/Santiago", HORA = 36e5, ALTO = 98; // cada llamada dura una hora; ALTO = píxeles por hora
+const TZ = "America/Santiago", HORA = 36e5, ALTO = 126; // cada llamada dura una hora; ALTO = píxeles por hora
 // Un color fijo por closer, que no se repite con rojo, ámbar ni verde (en el tablero significan algo)
 const COLOR: Record<string, string> = { Ale: "#22343b", Luca: "#1f66b0", Laura: "#a83a72", "Agustín": "#5a5f1e" };
 const color = (c: string) => ({ "--c": COLOR[c] ?? "#5d7078" }) as CSSProperties;
@@ -55,6 +55,12 @@ function enCarriles(cs: Cita[]) {
   return out;
 }
 
+/** Botón para entrar a la videollamada. Se ve hasta 3 horas después del inicio, por si la llamada se alarga. 02-01-2027 (Agustín) */
+export function Meet({ url, nombre, inicio }: { url: string | null | undefined; nombre: string; inicio: string }) {
+  if (+new Date(inicio) + 3 * HORA < Date.now()) return null;
+  return url ? <a className="meet" href={url} target="_blank" rel="noreferrer" aria-label={`Entrar al Meet con ${nombre}`}>Entrar al Meet</a> : <span className="cal-e cd-falta">Sin enlace de Meet</span>;
+}
+
 function Tarjeta({ x, choca, cargar, conCloser, amplia, pos }: { x: Cita; choca: boolean; cargar: (l: Llamada) => void; conCloser: boolean; amplia: boolean; pos?: CSSProperties }) {
   const u = ghlContacto(x.contact_id), [t, cls] = estado(x), l = x.llamada;
   return (
@@ -63,6 +69,7 @@ function Tarjeta({ x, choca, cargar, conCloser, amplia, pos }: { x: Cita; choca:
       {u ? <a href={u} target="_blank" rel="noreferrer">{x.nombre}</a> : <b>{x.nombre}</b>}
       {amplia && <small>{[x.nicho && !/^ninguno/i.test(x.nicho) ? x.nicho : "Fuera del nicho", factura(x.ingresos)].filter(Boolean).join(" · ")}</small>}
       {l && !fuera(x) ? <button type="button" className={`cal-e ${cls}`} onClick={() => cargar(l)} aria-label={`${t}. Cargar la llamada de ${x.nombre}`}>{t}</button> : <span className={`cal-e ${cls}`}>{t}</span>}
+      {!fuera(x) && <Meet url={x.meet} nombre={x.nombre} inicio={x.inicio} />}
       {!x.califica && !fuera(x) && <span className="cal-e cd-mal">No califica</span>}
       {choca && <span className="cal-e cd-mal">Se pisa con otra</span>}
     </article>
