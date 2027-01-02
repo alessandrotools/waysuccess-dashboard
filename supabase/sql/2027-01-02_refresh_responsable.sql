@@ -4,3 +4,4 @@
 
 -- Al reasignar, 30 llamadas viejas cambiaron de closer: su cita quedó sin usuario en GHL (borrado) y v_com_calls caía en el responsable actual del lead.
 -- Migración cita_closer_fijo_0201: tabla cita_closer_fijo (cita_id, closer) con el closer que la tomó; v_com_calls la mira antes que o.closer.
+-- Migración cita_closer_fijo_primero_0201: en v_com_calls, cita_closer_fijo manda también sobre el usuario asignado en GHL.
