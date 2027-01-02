@@ -79,13 +79,22 @@ async function reasignar(ev: any, userId: string) {
   const r = await api("PUT", `/calendars/events/appointments/${ev.id}`, {
     calendarId: ev.calendarId, startTime: ev.startTime, endTime: ev.endTime, assignedUserId: userId, ignoreFreeSlotValidation: true, toNotify: false,
   });
-  if (r.status >= 300) return r.status;
-  const o = await api("GET", `/opportunities/search?location_id=${LOC}&pipeline_id=${PIPE}&contact_id=${ev.contactId}&limit=5`);
+  if (r.status < 300) await duenoDeLaOportunidad(ev.contactId, userId);
+  return r.status;
+}
+
+// La oportunidad abierta siempre a nombre de quien tiene la llamada. También cuando la cita no se mueve: quien vuelve a agendar
+// trae su oportunidad vieja con otro responsable y el closer no la encontraba en su pipeline (Nery Flores, 02-01-2027).
+async function duenoDeLaOportunidad(contactId: string, userId: string) {
+  const o = await api("GET", `/opportunities/search?location_id=${LOC}&pipeline_id=${PIPE}&contact_id=${contactId}&limit=5`);
+  if (o.status >= 300) throw new Error(`oportunidad ${o.status}`);
   for (const opp of o.json?.opportunities ?? []) {
     if (opp.status !== "open") continue;
-    await api("PUT", `/opportunities/${opp.id}`, { assignedTo: userId, customFields: [{ id: CLOSER_CF, field_value: NAME[userId] }] });
+    const cf = (opp.customFields ?? []).find((f: any) => f.id === CLOSER_CF);
+    if (opp.assignedTo === userId && (cf?.fieldValueString ?? cf?.fieldValue ?? cf?.value) === NAME[userId]) continue;
+    const p = await api("PUT", `/opportunities/${opp.id}`, { assignedTo: userId, customFields: [{ id: CLOSER_CF, field_value: NAME[userId] }] });
+    if (p.status >= 300) throw new Error(`no se pudo asignar la oportunidad (${p.status})`);
   }
-  return r.status;
 }
 
 const log = (row: Record<string, unknown>) => sb.from("asignaciones_closer").upsert({ ...row, at: new Date().toISOString() });
@@ -195,6 +204,7 @@ Deno.serve(async (req) => {
         const d: any = await decidir(ev, c.tipo);
         const nuevo = d.a ? NAME[d.a] : null;
         if (dry) { out.push({ ...base, ...d, a: nuevo }); continue; }
+        if (d.accion !== "movida") await duenoDeLaOportunidad(ev.contactId, ev.assignedUserId);
         if (d.accion === "alerta") {
           await log({ ...base, a_user: null, accion: "alerta", detalle: { motivo: d.motivo, calendario: ev.calendarId } });
         } else if (d.accion === "queda") {
