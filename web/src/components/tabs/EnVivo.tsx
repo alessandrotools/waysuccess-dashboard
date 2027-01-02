@@ -1,12 +1,14 @@
 // 01-01-2027 (Agustín): «En vivo», la primera vista de Comercial. Qué hay que atender ahora, sin elegir período.
 // Fuente: RPC control_en_vivo(). La base lee GHL (ghl-vivo) y recalcula cada minuto; acá solo se pide la última foto.
+// 02-01-2027 (Ale): las tres listas son desplegables y debajo va el calendario de todos los closers (CalendarioClosers).
 // Asistencia: la misma cuenta de control_diario_core. Contacto: del ingreso de la agenda calificada al primer movimiento de etapa posterior.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { rpcReintento } from "../../lib/supabase";
 import { tiempo } from "../../lib/format";
-import { Kpi, Panel, ghlContacto, num, pct } from "../ui";
+import { Kpi, ghlContacto, num, pct } from "../ui";
 import type { Llamada, Tramo } from "./ControlDiario";
 import { META } from "./Gestion";
+import { CalendarioClosers } from "./CalendarioClosers";
 
 interface Espera { id: string; contact_id: string; nombre: string; closer: string; entro: string; llamada: string; nacio_en_intento: boolean }
 interface Proxima { id: string; contact_id: string; nombre: string; inicio: string; closer: string; confirmada: boolean }
@@ -36,6 +38,10 @@ function reloj(ms: number) {
 }
 const dura = (m: number | null) => (m != null && m >= 1440 ? reloj(m * 60e3) : tiempo(m)); // «1 d 4 h», igual que el reloj de la lista
 const Nombre = ({ x }: { x: { contact_id: string; nombre: string } }) => { const u = ghlContacto(x.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{x.nombre || "Sin nombre"}</a> : <b>{x.nombre || "Sin nombre"}</b>; };
+
+const Desplegable = ({ titulo, n, extra, tono = "", children }: { titulo: string; n: number; extra?: string; tono?: string; children: ReactNode }) => (
+  <details className="panel ev-d"><summary><h2>{titulo}</h2><b className={n ? tono : ""}>{num(n)}</b>{extra && <span className="muted">{extra}</span>}</summary>{children}</details>
+);
 
 export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llamada) => void }) {
   const [v, setV] = useState<Vivo | null>(null);
@@ -81,7 +87,7 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
       <section className={`ev-ahora ${esperando.length ? "mal" : sinResultado.length ? "ojo" : "bien"}`} aria-label="Qué atender ahora">
         {urgente ? <><h2>{plural(esperando.length, "lead espera", "leads esperan")} que lo{esperando.length === 1 ? "" : "s"} contacten</h2>
           <p>Empieza por <Nombre x={urgente} />: tiene la llamada {cuando(urgente.llamada, ahora)} con {urgente.closer}.</p></>
-          : sinResultado.length ? <><h2>{plural(sinResultado.length, "llamada de hoy", "llamadas de hoy")} sin resultado</h2><p>Falta cargar si vinieron o no. Tócala abajo para cargarla.</p></>
+          : sinResultado.length ? <><h2>{plural(sinResultado.length, "llamada de hoy", "llamadas de hoy")} sin resultado</h2><p>Falta cargar si vinieron o no. Abre «Llamadas de hoy» y toca cada una.</p></>
           : <><h2>Nada pendiente ahora</h2><p>Todos los leads con llamada por venir están contactados.</p></>}
         <small>Lectura de GHL: {v.lectura.at ? `${hora(v.lectura.at)} · hace ${edad < 1 ? "menos de 1 min" : tiempo(Math.floor(edad))}` : "sin lecturas"}</small>
       </section>
@@ -96,8 +102,8 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
         {conLlamadas && <Kpi label="Próxima llamada" value={sig ? cuando(sig.inicio, ahora) : "—"} sub={sig ? <>{sig.nombre} con {sig.closer}<br />{plural(proximas.length, "llamada", "llamadas")} entre hoy y mañana</> : "Sin llamadas entre hoy y mañana"} />}
       </div>
 
-      <div className={conLlamadas ? "ev-dos" : ""}>
-        <Panel titulo={`Sin contactar · ${esperando.length}`} extra={<span className="muted">El que más espera, primero</span>}>
+      <div className={conLlamadas ? "ev-tres" : ""}>
+        <Desplegable titulo="Sin contactar" n={esperando.length} tono="cd-mal">
           {esperando.length ? <ol className="ev-li">{esperando.map((x) => { const m = min(x.entro), pronto = +new Date(x.llamada) - ahora < 864e5; return (
             <li key={x.id}>
               <strong className={m > META.alarma ? "cd-mal" : m > META.minutos ? "cd-falta" : "cd-ok"}>{reloj(ahora - +new Date(x.entro))}</strong>
@@ -105,26 +111,28 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
               <span className={pronto ? "cd-mal" : ""}><small>Llamada</small>{cuando(x.llamada, ahora)}</span>
             </li>); })}</ol> : <p className="nota">Todos los leads con llamada por venir están contactados.</p>}
           <p className="nota">Cuenta como contacto pasar la oportunidad a «Intento de Triaje» o «Llamada Confirmada» después de que entró. Solo agendas calificadas.{esperando.some((x) => x.nacio_en_intento) && " Por ahora los leads entran directo en «Intento de Triaje»: si alguien ya escribió y no movió la etapa, acá sigue como sin contactar."}</p>
-        </Panel>
-        {conLlamadas && <div className="ev-col">
-          <Panel titulo={`Llamadas de hoy · ${v.llamadas.length}`} extra={v.llamadas.length ? <span className="muted">Toca una para cargarla</span> : undefined}>
+        </Desplegable>
+        {conLlamadas && <>
+          <Desplegable titulo="Llamadas de hoy" n={v.llamadas.length} extra={sinResultado.length ? `${num(sinResultado.length)} sin resultado` : undefined}>
             {v.llamadas.length ? <ol className="ev-li">{v.llamadas.map((x) => (
               <li key={x.id}>
                 <strong>{hora(x.inicio)}</strong>
                 <div><Nombre x={x} /><small>{x.closer}</small></div>
                 <button type="button" className={`ev-res ${RES[x.resultado][1]}`} onClick={() => cargar(x)} aria-label={`Cargar la llamada de ${x.nombre}`}>{x.cerro ? "Compró" : RES[x.resultado][0]}</button>
               </li>))}</ol> : <p className="nota">Hoy no hay llamadas en el calendario.</p>}
-          </Panel>
-          <Panel titulo={`Próximas · ${proximas.length}`} extra={<span className="muted">Hoy y mañana</span>}>
+          </Desplegable>
+          <Desplegable titulo="Próximas" n={proximas.length} extra="Hoy y mañana">
             {proximas.length ? <ol className="ev-li">{proximas.map((x) => (
               <li key={x.id}>
                 <strong>{cuando(x.inicio, ahora)}</strong>
                 <div><Nombre x={x} /><small>{x.closer}</small></div>
                 <span className={x.confirmada ? "cd-ok" : "cd-falta"}>{x.confirmada ? "Confirmada" : "Sin confirmar"}</span>
               </li>))}</ol> : <p className="nota">Sin llamadas entre hoy y mañana.</p>}
-          </Panel>
-        </div>}
+          </Desplegable>
+        </>}
       </div>
+
+      {conLlamadas && <CalendarioClosers recarga={recarga} ahora={ahora} cargar={cargar} />}
     </>
   );
 }

@@ -170,7 +170,6 @@ export function Dashboard({ email }: { email: string }) {
   // Closers y Laura entran directo a sus llamadas de hoy; si no tocaron el período, las demás pestañas siguen abriendo en el mes
   const solo = useRef(false);
   const elegirPreset = (p: Preset) => { solo.current = false; setPreset(p); };
-  const elegirFechas = useCallback((a: string, b = a) => { solo.current = false; setPreset("custom"); setRange([a, b]); }, []);
   useEffect(() => { if (rol && vistaLista && !permitidas.includes(tab) && permitidas.length) { setTab(permitidas[0]); if (permitidas[0] === "diario" && !ini.conPeriodo) { solo.current = true; setPreset("today"); } } }, [rol, vistaTotal, vistaLista]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (preset !== "custom") setRange(rangeFor(preset)); }, [preset]);
@@ -287,7 +286,7 @@ export function Dashboard({ email }: { email: string }) {
         {err && <p className="error">Error: {err}</p>}
         {d && !permitidas.includes(tab) ? <div className="vacio">Sin acceso a esta sección.</div>
           : tab === "centro" ? <CentroComercial isOwner={esOwner} reloadKey={reloadKey} />
-          : tab === "diario" ? <ControlDiario from={from} to={to} periodo={periodo} elegir={elegirFechas} reloadKey={reloadKey} o={oferta} datos={d} alCargar={() => setReloadKey((k) => k + 1)} />
+          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} o={oferta} alCargar={() => setReloadKey((k) => k + 1)} />
           : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} o={oferta} />
           : tab === "funnel" && esOwner ? <Funnel from={from} to={to} reloadKey={reloadKey} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />
