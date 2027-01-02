@@ -19,6 +19,7 @@ import { Organico } from "./components/tabs/Organico";
 import { CentroComercial } from "./components/CentroComercial";
 import { ConectarFathom } from "./components/ConectarFathom";
 import { CrearClave } from "./components/CrearClave";
+import { Candado } from "./components/ResultadoLlamada";
 
 // 02-01-2027: «Seguimientos» se abre dentro de GHL con ?tab=seguimientos&embed=1, sin el menú del dashboard
 const EMBED = new URLSearchParams(location.search).has("embed");
@@ -270,6 +271,7 @@ export function Dashboard({ email }: { email: string }) {
     <TierContext.Provider value={tiers}>
     <PaletaContext.Provider value={escala(BASE[tab])}>
     <div className={`app ${EMBED ? "embed" : ""}`} data-tab={tab} style={varsPestana(tab) as React.CSSProperties}>
+      <Candado alCargar={() => setReloadKey((k) => k + 1)} />
       <aside className="menu">
         <span className="marca"><Logo /></span>
         <nav role="tablist" aria-label="Sección">
@@ -307,7 +309,7 @@ export function Dashboard({ email }: { email: string }) {
         {err && <p className="error">Error: {err}</p>}
         {d && !permitidas.includes(tab) ? <div className="vacio">Sin acceso a esta sección.</div>
           : tab === "centro" ? <CentroComercial isOwner={esOwner} reloadKey={reloadKey} />
-          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} o={oferta} alCargar={() => setReloadKey((k) => k + 1)} />
+          : tab === "diario" ? <ControlDiario reloadKey={reloadKey} alCargar={() => setReloadKey((k) => k + 1)} />
           : tab === "ads" && esOwner ? <Ads from={from} to={to} reloadKey={reloadKey} o={oferta} />
           : tab === "funnel" && esOwner ? <Funnel from={from} to={to} reloadKey={reloadKey} />
           : tab === "organico" && esOwner ? <Organico from={from} to={to} reloadKey={reloadKey} />

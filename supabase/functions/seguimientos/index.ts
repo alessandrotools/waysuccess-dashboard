@@ -1,5 +1,6 @@
 // Lista de seguimiento P5 / P3 / P1 (Agustín, 02-01-2027): cada closer agrega y actualiza los suyos desde el dashboard y queda en GHL.
 // {accion:"crear", nombre, telefono, email?, nivel, closer?, proximo?, nota?} · {accion:"editar", id, nivel?, proximo?}
+// {accion:"hecho", id, como, proximo, nota?, nivel?}: tilde del checklist diario · {accion:"deshacer", id}: saca el tilde de hoy y vuelve a la fecha anterior
 // Permisos: vista total y Laura, cualquiera; un closer, solo los suyos. No manda mensajes ni toca Reserva, Cerrado o ganadas.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -77,17 +78,56 @@ async function editar(b: any, yo: Yo) {
   return { ok: true, id: s.id };
 }
 
+const COMO: Record<string, string> = { hablamos: "Hablamos", escribi: "Le escribí", no_respondio: "No respondió" };
+const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+/** Un tilde del checklist: qué pasó y cuándo se lo vuelve a contactar. Queda en el dashboard, la fecha en la oportunidad y una nota en el contacto. */
+// deno-lint-ignore no-explicit-any
+async function hecho(b: any, yo: Yo, quien: string) {
+  const { data: s } = await sb.from("com_opps_snap").select("id, contact_id, closer").eq("id", String(b.id ?? "")).maybeSingle();
+  if (!s) throw new Aviso("No encuentro ese lead. Actualiza la página.");
+  if (!yo.todo && s.closer !== yo.closer) throw new Aviso("Ese lead no es tuyo.");
+  if (!COMO[b.como]) throw new Aviso("Marca qué pasó.");
+  const nivel = b.nivel ? nivelDe(b.nivel) : null, proximo = nivel === "P1" ? null : fecha(b.proximo), nota = String(b.nota ?? "").trim().slice(0, 2000), dia = hoy();
+  if (nivel !== "P1" && (!proximo || proximo <= dia)) throw new Aviso("Elige cuándo lo vuelves a contactar: de mañana en adelante.");
+  const o = (await ghl("GET", `/opportunities/${s.id}`)).opportunity;
+  if (o.status !== "open") throw new Aviso("Esa oportunidad ya está cerrada.");
+  if (nivel && FIJAS[o.pipelineStageId]) throw new Aviso(`Ese lead está en ${FIJAS[o.pipelineStageId]}: usa «Actualizar todo».`);
+  // deno-lint-ignore no-explicit-any
+  const f = (o.customFields ?? []).find((x: any) => x.id === CF.proximo), crudo = f?.fieldValueDate ?? f?.fieldValueString ?? f?.fieldValue ?? null;
+  const { data: previo } = await sb.from("seguimiento_toque").select("antes, etapa_antes").eq("opp_id", s.id).eq("dia", dia).maybeSingle(); // si se corrige el tilde de hoy, deshacer vuelve a lo de antes del primero
+  const antes = previo ? previo.antes : crudo ? new Date(crudo).toISOString().slice(0, 10) : null;
+  await ghl("PUT", `/opportunities/${s.id}`, { ...(nivel && ETAPA[nivel] !== o.pipelineStageId ? { pipelineStageId: ETAPA[nivel] } : {}), customFields: [{ id: CF.proximo, field_value: proximo ?? "" }] });
+  await sb.from("seguimiento_toque").delete().eq("opp_id", s.id).eq("dia", dia);
+  const { error } = await sb.from("seguimiento_toque").insert({ opp_id: s.id, contact_id: s.contact_id, closer: s.closer, dia, como: b.como, nota: nota || null, proximo, antes, etapa_antes: previo?.etapa_antes ?? o.pipelineStageId, nivel, quien });
+  if (error) { console.error("toque", error.message); throw new Aviso("La fecha quedó en GHL, pero el tilde no se guardó. Prueba de nuevo."); }
+  if (nota) await ghl("POST", `/contacts/${s.contact_id}/notes`, { body: `Seguimiento · ${COMO[b.como]}: ${nota}` }).catch(() => null); // la nota ya está en el dashboard
+  return { ok: true, id: s.id };
+}
+// deno-lint-ignore no-explicit-any
+async function deshacer(b: any, yo: Yo) {
+  const { data: t } = await sb.from("seguimiento_toque").select("id, opp_id, closer, antes, nivel, etapa_antes").eq("opp_id", String(b.id ?? "")).eq("dia", hoy()).maybeSingle();
+  if (!t) throw new Aviso("Ese lead no está marcado hoy.");
+  if (!yo.todo && t.closer !== yo.closer) throw new Aviso("Ese lead no es tuyo.");
+  await ghl("PUT", `/opportunities/${t.opp_id}`, { ...(t.nivel && t.etapa_antes ? { pipelineStageId: t.etapa_antes } : {}), customFields: [{ id: CF.proximo, field_value: t.antes ?? "" }] });
+  await sb.from("seguimiento_toque").delete().eq("id", t.id);
+  return { ok: true };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  const { data: u } = await sb.auth.getUser((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""));
+  const clave = req.headers.get("x-sync-key"), b0 = clave ? await req.clone().json().catch(() => ({})) : null; // pruebas desde la base: {yo:"Luca"}
+  if (clave && !(await sb.rpc("check_sync_key", { k: clave })).data) return json({ error: "forbidden" }, 403);
+  const { data: u } = clave ? { data: { user: { id: null as unknown as string } } } : await sb.auth.getUser((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""));
   if (!u?.user) return json({ error: "Tu sesión venció. Entra de nuevo." }, 401);
-  const { data: m } = await sb.from("dashboard_members").select("role, closer_name, vista_total").eq("user_id", u.user.id).maybeSingle();
+  const { data: m } = clave ? { data: { role: "closer", closer_name: b0.yo ?? null, vista_total: !b0.yo } } : await sb.from("dashboard_members").select("role, closer_name, vista_total").eq("user_id", u.user.id).maybeSingle();
   const yo: Yo = { closer: m?.closer_name ?? null, todo: !!m?.vista_total || m?.role === "finanzas" };
   if (!m || (!yo.todo && !(m.role === "closer" && yo.closer))) return json({ error: "No tienes permiso para esta lista." }, 403);
   try {
     const b = await req.json().catch(() => ({}));
     if (b.accion === "crear") return json(await crear(b, yo));
     if (b.accion === "editar") return json(await editar(b, yo));
+    if (b.accion === "hecho") return json(await hecho(b, yo, u.user.id));
+    if (b.accion === "deshacer") return json(await deshacer(b, yo));
     return json({ error: "Acción desconocida." }, 400);
   } catch (e) {
     if (e instanceof Aviso) return json({ error: e.message }, 400);

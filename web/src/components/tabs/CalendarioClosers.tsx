@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 import { rpcReintento } from "../../lib/supabase";
 import { Seg, ghlContacto, num } from "../ui";
 import { sinBajas, type Llamada } from "./ControlDiario";
+import { MoverCita } from "../MoverCita";
 
 interface Cita {
-  id: string; contact_id: string; nombre: string; inicio: string; closer: string; ingresos: string | null; nicho: string | null; etapa: string | null; meet: string | null;
+  id: string; contact_id: string; nombre: string; inicio: string; closer: string; ingresos: string | null; nicho: string | null; etapa: string | null; meet: string | null; telefono?: string | null; huso?: string | null; nota?: string | null;
   estado: Llamada["resultado"] | "cancelada"; confirmo: "equipo" | "whatsapp" | null; califica: boolean; llamada: Llamada | null;
 }
 interface DatosCal { ahora: string; lectura: string | null; closers: string[]; citas: Cita[] }
@@ -61,22 +62,26 @@ export function Meet({ url, nombre, inicio }: { url: string | null | undefined; 
   return url ? <a className="meet" href={url} target="_blank" rel="noreferrer" aria-label={`Entrar al Meet con ${nombre}`}>Entrar al Meet</a> : <span className="cal-e cd-falta">Sin enlace de Meet</span>;
 }
 
-function Tarjeta({ x, choca, cargar, conCloser, amplia, pos }: { x: Cita; choca: boolean; cargar: (l: Llamada) => void; conCloser: boolean; amplia: boolean; pos?: CSSProperties }) {
+function Tarjeta({ x, choca, cargar, mover, conCloser, amplia, pos }: { x: Cita; choca: boolean; cargar: (l: Llamada) => void; mover: (x: Cita) => void; conCloser: boolean; amplia: boolean; pos?: CSSProperties }) {
   const u = ghlContacto(x.contact_id), [t, cls] = estado(x), l = x.llamada;
   return (
-    <article className={`cal-t ${fuera(x) ? "fuera" : ""} ${choca ? "choca" : ""}`} style={{ ...color(x.closer), ...pos }} title={pos ? `${hora(x.inicio)} a ${hasta(x.inicio)} · ${x.nombre} · ${x.closer} · ${t}${choca ? " · Se pisa con otra" : ""}` : undefined}>
+    <article className={`cal-t ${fuera(x) ? "fuera" : ""} ${choca ? "choca" : ""}`} style={{ ...color(x.closer), ...pos }} title={pos ? `${hora(x.inicio)} a ${hasta(x.inicio)} · ${x.nombre} · ${x.closer} · ${t}${choca ? " · Se pisa con otra" : ""}${x.nota ? `\nNota: ${x.nota}` : ""}` : undefined}>
       <p className="cal-h"><b>{hora(x.inicio)} a {hasta(x.inicio)}</b>{conCloser && <span>{x.closer}</span>}</p>
       {u ? <a href={u} target="_blank" rel="noreferrer">{x.nombre}</a> : <b>{x.nombre}</b>}
       {amplia && <small>{[x.nicho && !/^ninguno/i.test(x.nicho) ? x.nicho : "Fuera del nicho", factura(x.ingresos)].filter(Boolean).join(" · ")}</small>}
       {l && !fuera(x) ? <button type="button" className={`cal-e ${cls}`} onClick={() => cargar(l)} aria-label={`${t}. Cargar la llamada de ${x.nombre}`}>{t}</button> : <span className={`cal-e ${cls}`}>{t}</span>}
-      {!fuera(x) && <Meet url={x.meet} nombre={x.nombre} inicio={x.inicio} />}
+      {x.estado !== "cancelada" && <span className="cal-fila">{!fuera(x) && <Meet url={x.meet} nombre={x.nombre} inicio={x.inicio} />}
+        <button type="button" className="cal-acc" onClick={() => mover(x)} aria-label={`${x.estado === "asistio" ? "Agendar segunda llamada con" : "Mover la llamada de"} ${x.nombre}`}>{x.estado === "asistio" ? "2.ª llamada" : "Mover"}{x.nota && pos && !amplia ? " · Nota" : ""}</button></span>}
+      {x.nota && (!pos || amplia) && <p className="cal-nota"><b>Nota:</b> {x.nota}</p>}
       {!x.califica && !fuera(x) && <span className="cal-e cd-mal">No califica</span>}
       {choca && <span className="cal-e cd-mal">Se pisa con otra</span>}
     </article>
   );
 }
 
-export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number; ahora: number; cargar: (x: Llamada) => void }) {
+export function CalendarioClosers({ recarga, ahora, cargar, elegirCloser }: { recarga: number; ahora: number; cargar: (x: Llamada) => void; elegirCloser: boolean }) {
+  const [movida, setMovida] = useState<Cita | null>(null);
+  const [n, setN] = useState(0); // después de mover se vuelve a leer
   const [vista, setVista] = useState<Vista>(() => { const v = localStorage.getItem("cal-vista"); return v === "dia" || v === "semana" || v === "mes" ? v : matchMedia("(max-width: 900px)").matches ? "dia" : "semana"; });
   const [fijo, setFijo] = useState<string | null>(null); // null = hoy; así pasa solo de día a la medianoche
   const [solo, setSolo] = useState<string[]>([]); // vacío = todos
@@ -96,11 +101,11 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
   }, [desde, fondo]);
   useEffect(() => {
     let v = true; const vivo = () => v;
-    pedir(recarga > 0, vivo);
+    pedir(recarga + n > 0, vivo);
     const pide = () => { if (document.visibilityState === "visible") pedir(false, vivo); }, a = setInterval(pide, 60_000);
     document.addEventListener("visibilitychange", pide);
     return () => { v = false; clearInterval(a); document.removeEventListener("visibilitychange", pide); };
-  }, [pedir, recarga]);
+  }, [pedir, recarga, n]);
 
   const listo = d?.mes === desde; // al cambiar de mes no se muestran los datos del anterior
   const todas = useMemo(() => (listo && d ? d.citas : []), [d, listo]);
@@ -117,11 +122,11 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
   const visibles = delFiltro.filter((x) => verFuera || !fuera(x)), vivas = delFiltro.filter((x) => !fuera(x)), ocultas = delFiltro.length - vivas.length;
   const porVenir = vivas.filter((x) => x.estado === "por_venir"), conf = porVenir.filter((x) => x.confirmo).length, pisan = porVenir.filter((x) => choques.has(x.id));
   const de = (k: string) => visibles.filter((x) => diaDe(x.inicio) === k);
-  const mover = (n: number) => setFijo(vista === "mes" ? mesMas(mes, n) : mas(dia, vista === "semana" ? 7 * n : n));
+  const pasar = (n: number) => setFijo(vista === "mes" ? mesMas(mes, n) : mas(dia, vista === "semana" ? 7 * n : n));
   const abrir = (k: string) => { setFijo(k === hoy ? null : k); setVista("dia"); };
   const titulo = vista === "dia" ? may(txt(dia, { weekday: "long", day: "numeric", month: "long" })) : vista === "mes" ? may(txt(mes, { month: "long", year: "numeric" }))
     : ini.slice(0, 7) === fin.slice(0, 7) ? `${+ini.slice(8)} al ${+fin.slice(8)} de ${txt(fin, { month: "long" })}` : `${+ini.slice(8)} de ${txt(ini, { month: "long" })} al ${+fin.slice(8)} de ${txt(fin, { month: "long" })}`;
-  const tarjeta = (x: Cita, conCloser: boolean, amplia: boolean) => <Tarjeta key={x.id} x={x} choca={choques.has(x.id) && !fuera(x)} cargar={cargar} conCloser={conCloser} amplia={amplia} />;
+  const tarjeta = (x: Cita, conCloser: boolean, amplia: boolean) => <Tarjeta key={x.id} x={x} choca={choques.has(x.id) && !fuera(x)} cargar={cargar} mover={setMovida} conCloser={conCloser} amplia={amplia} />;
 
   // Escala de tiempo real: la de 14:30 empieza en la mitad de las 14 y termina en la mitad de las 15. Las que se cruzan van lado a lado
   const grilla = (cols: { k: string; cab: ReactNode; cs: Cita[]; hoy: boolean }[], conCloser: boolean) => {
@@ -133,7 +138,7 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
         <span className="cal-esq" />{cols.map((c) => <div key={c.k} className={`cal-c ${c.hoy ? "hoy" : ""}`}>{c.cab}</div>)}
         <div className="cal-horas" style={{ height: (b - a) * ALTO }}>{Array.from({ length: b - a }, (_, i) => <span key={i} style={{ top: i * ALTO }}>{a + i}:00</span>)}</div>
         {cols.map((c, n) => <div key={c.k} className={`cal-b ${c.hoy ? "hoy" : ""}`} style={{ height: (b - a) * ALTO }}>
-          {puestas[n].map(({ x, i, de }) => <Tarjeta key={x.id} x={x} choca={choques.has(x.id) && !fuera(x)} cargar={cargar} conCloser={conCloser} amplia={!conCloser}
+          {puestas[n].map(({ x, i, de }) => <Tarjeta key={x.id} x={x} choca={choques.has(x.id) && !fuera(x)} cargar={cargar} mover={setMovida} conCloser={conCloser} amplia={!conCloser}
             pos={{ position: "absolute", top: (enHoras(x.inicio) - a) * ALTO + 1, height: ALTO - 3, left: `calc(${(i / de) * 100}% + 2px)`, width: `calc(${100 / de}% - 4px)` }} />)}
           {c.hoy && ya >= a && ya <= b && <i className="cal-ahora" style={{ top: (ya - a) * ALTO }} />}
         </div>)}
@@ -147,9 +152,9 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
     <section className="panel cal" aria-label="Calendario de los closers">
       <header className="cal-cab">
         <div className="cal-nav">
-          <button type="button" className="btn-filtros" onClick={() => mover(-1)} aria-label="Anterior">‹</button>
+          <button type="button" className="btn-filtros" onClick={() => pasar(-1)} aria-label="Anterior">‹</button>
           <button type="button" className="btn-filtros" onClick={() => setFijo(null)} disabled={fijo == null}>Hoy</button>
-          <button type="button" className="btn-filtros" onClick={() => mover(1)} aria-label="Siguiente">›</button>
+          <button type="button" className="btn-filtros" onClick={() => pasar(1)} aria-label="Siguiente">›</button>
           <h2>{titulo}</h2>
         </div>
         <Seg label="Vista del calendario" value={vista} onChange={setVista} options={[["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]] as const} />
@@ -181,6 +186,7 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
           : grilla(Array.from({ length: 7 }, (_, i) => mas(ini, i)).map((k) => ({ k, cs: de(k), hoy: k === hoy, cab: <button type="button" className="cal-dia" onClick={() => abrir(k)}><span>{may(txt(k, { weekday: "short" }))}</span><b>{+k.slice(8)}</b></button> })), true)}
         {vista === "mes" && !fono && <p className="nota">Con borde punteado: falta confirmar. Toca el número del día para abrirlo.</p>}
       </> : !err && <div className="vacio">Cargando el calendario…</div>}
+      {movida && <MoverCita x={movida} closers={elegirCloser ? ["Luca", "Ale", "Agustín"] : null} onClose={() => setMovida(null)} alMover={() => setN((k) => k + 1)} />}
     </section>
   );
 }

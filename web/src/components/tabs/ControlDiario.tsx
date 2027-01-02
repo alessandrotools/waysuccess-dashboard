@@ -2,8 +2,9 @@
 // 1 a 1, Anuncios y objeciones y Candidatos salieron de la pantalla; su código sigue en Gestion, ClosersDatos, Grabaciones, MetasMes y Protocolos,
 // y el Resumen está en git (commit bd1feaf). Próximo paso pedido: filtrar por fechas.
 import { useCallback, useState } from "react";
-import type { DatosOferta } from "../../lib/oferta";
-import { FormLlamada } from "./Gestion";
+import { Modal } from "../Modal";
+import { FormResultado } from "../ResultadoLlamada";
+import { diaDe, diaLargo, horaDe } from "../../lib/chile";
 import { EnVivo } from "./EnVivo";
 
 /** 02-01-2027 (Agustín): quienes salieron no se nombran en la pantalla. Sus llamadas pasadas siguen contando, como «Equipo anterior» */
@@ -26,7 +27,7 @@ export interface Datos {
   rol: "manager" | "closer" | "setter"; yo?: string; ventas_mes: { closer: string; n: number; vendido: number; cobrado: number }[]; agendas_mes: number;
 }
 
-export function ControlDiario({ reloadKey, o, alCargar }: { reloadKey: number; o: DatosOferta | null; alCargar: () => void }) {
+export function ControlDiario({ reloadKey, alCargar }: { reloadKey: number; alCargar: () => void }) {
   const [n, setN] = useState(0);
   const [carga, setCarga] = useState<Llamada | null>(null);
   const recargar = useCallback(() => { setN((x) => x + 1); alCargar(); }, [alCargar]);
@@ -34,7 +35,8 @@ export function ControlDiario({ reloadKey, o, alCargar }: { reloadKey: number; o
     <div className="tab-col cd">
       <div className="cd-cab"><h1>En vivo</h1><span className="muted">Hora de Chile · se actualiza solo cada minuto</span></div>
       <EnVivo recarga={n + reloadKey} cargar={setCarga} />
-      {carga && <FormLlamada x={carga} plan={o?.cargas.find((c) => c.id === carga.id)?.plan ?? null} onClose={() => setCarga(null)} alGuardar={recargar} />}
+      {carga && <Modal titulo="¿Qué pasó con esta llamada?" sub={<><b>{carga.nombre}</b> · {diaLargo(diaDe(carga.inicio))}, {horaDe(carga.inicio)} · {carga.closer}</>} onClose={() => setCarga(null)}>
+        <FormResultado citaId={carga.id} alGuardar={() => { setCarga(null); recargar(); }} /></Modal>}
     </div>
   );
 }

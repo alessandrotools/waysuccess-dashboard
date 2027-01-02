@@ -7,7 +7,8 @@ import { rpcReintento } from "../../lib/supabase";
 import { tiempo } from "../../lib/format";
 import { Kpi, ghlContacto, num, pct } from "../ui";
 import { sinBajas, type Llamada, type Tramo } from "./ControlDiario";
-import { META, guardar } from "./Gestion";
+import { llamar } from "../../lib/fathom";
+import { META } from "./Gestion";
 import { CalendarioClosers, Meet } from "./CalendarioClosers";
 
 interface Espera { id: string; contact_id: string; nombre: string; closer: string; entro: string; llamada: string; nacio_en_intento: boolean }
@@ -49,7 +50,7 @@ function Vino({ x, alMarcar }: { x: Llamada; alMarcar: () => Promise<void> }) {
   const [va, setVa] = useState(false), [mal, setMal] = useState<string | null>(null);
   const marcar = async (vino: "asistio" | "no_vino") => {
     setVa(true); setMal(null);
-    const e = await guardar("asistencia", { cita_id: x.id, vino });
+    const { error: e } = await llamar("resultado-llamada", { accion: "asistencia", cita_id: x.id, vino });
     if (e) setMal(e); else await alMarcar();
     setVa(false);
   };
@@ -136,6 +137,7 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
                 <strong>{hora(x.inicio)}</strong>
                 <div><Nombre x={x} /><small>{x.closer}</small></div>
                 <div className="ev-fin">{setter ? (x.resultado === "por_venir" ? <span>Por venir</span> : <Vino x={x} alMarcar={() => pedir(true)} />)
+                  : x.resultado === "por_venir" ? <span>Por venir</span>
                   : <button type="button" className={`ev-res ${RES[x.resultado][1]}`} onClick={() => cargar(x)} aria-label={`Cargar la llamada de ${x.nombre}`}>{x.cerro ? "Compró" : RES[x.resultado][0]}</button>}
                   {x.resultado !== "reprogramada" && <Meet url={v.meets?.[x.id]} nombre={x.nombre} inicio={x.inicio} />}</div>
               </li>))}</ol> : <p className="nota">Hoy no hay llamadas en el calendario.</p>}
@@ -151,7 +153,7 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
           </Desplegable>
       </div>
 
-      {!setter && <CalendarioClosers recarga={recarga} ahora={ahora} cargar={cargar} />}
+      {!setter && <CalendarioClosers recarga={recarga} ahora={ahora} cargar={cargar} elegirCloser={v.rol === "manager"} />}
     </>
   );
 }

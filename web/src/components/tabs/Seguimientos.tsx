@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { llamar } from "../../lib/fathom";
 import { CLOSERS, ETAPAS_LISTA, seguimientos, verEtapa, topObjeciones, type DashDatos, type Filtros } from "../../lib/metricas";
+import { ChecklistHoy } from "./ChecklistHoy";
 import { Barras, C, ChipTier, Panel, Seg, Tabla, fecha, ghlContacto, num, pct } from "../ui";
 
 const NIVEL: Record<string, string> = { "P5 - Compra este mes": "P5", "P3 - Interés pero no puede ahora": "P3", "P1 - No tiene interés en este momento": "P1" };
@@ -14,7 +15,20 @@ const FIJAS = ["Reserva", "Cerrado - Contrato"]; // se cambian solo en GHL
 const OTROS = "Otros"; // leads de quienes ya no toman llamadas o sin closer
 interface Cambio { etapa?: string; proximo?: string | null }
 
-export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; setCloser: (c: string) => void }) {
+/** Entra por el checklist del día; la lista completa queda al lado */
+export function Seguimientos(p: { d: DashDatos; f: Filtros; setCloser: (c: string) => void }) {
+  const [vista, setVista] = useState<"hoy" | "todos">("hoy");
+  const filtra = p.f.tier !== "Todos" || p.f.fuente !== "Todas"; // el checklist respeta los mismos filtros de tier y fuente
+  const ids = useMemo(() => (filtra ? new Set(seguimientos(p.d, { ...p.f, closer: "Todos" }).map((x) => x.id)) : null), [p.d, p.f, filtra]);
+  return (
+    <div className="tab-col">
+      <Seg label="Vista de seguimientos" value={vista} onChange={setVista} options={[["hoy", "Checklist de hoy"], ["todos", "Todos los leads"]] as const} />
+      {vista === "hoy" ? <ChecklistHoy closer={p.f.closer} ids={ids} setCloser={p.setCloser} /> : <Lista {...p} />}
+    </div>
+  );
+}
+
+function Lista({ d, f, setCloser }: { d: DashDatos; f: Filtros; setCloser: (c: string) => void }) {
   const [etapa, setEtapa] = useState<string>("Todos");
   const [cambios, setCambios] = useState<Record<string, Cambio>>({});
   const [agregar, setAgregar] = useState(false);
