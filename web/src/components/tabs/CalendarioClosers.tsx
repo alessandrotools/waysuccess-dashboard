@@ -98,6 +98,7 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
   const listo = d?.mes === desde; // al cambiar de mes no se muestran los datos del anterior
   const todas = useMemo(() => (listo && d ? d.citas : []), [d, listo]);
   const closers = useMemo(() => [...new Set([...(d?.closers ?? []), ...todas.filter((x) => !fuera(x)).map((x) => x.closer)])].sort((a, b) => a.localeCompare(b, "es")), [d, todas]);
+  const activos = d?.closers ?? []; // el filtro ofrece solo a quienes tienen llamadas por venir; las pasadas de quien ya no está siguen en «Todos»
   const choques = useMemo(() => { // mismo closer, dos llamadas a menos de una hora
     const s = new Set<string>(), v = todas.filter((x) => !fuera(x));
     for (const a of v) for (const b of v) if (a.id < b.id && a.closer === b.closer && Math.abs(+new Date(a.inicio) - +new Date(b.inicio)) < HORA) { s.add(a.id); s.add(b.id); }
@@ -146,9 +147,9 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
         </div>
         <Seg label="Vista del calendario" value={vista} onChange={setVista} options={[["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]] as const} />
       </header>
-      {closers.length > 1 && <div className="cal-f" role="group" aria-label="Filtrar por closer">
+      {activos.length > 1 && <div className="cal-f" role="group" aria-label="Filtrar por closer">
         <button type="button" aria-pressed={!solo.length} onClick={() => setSolo([])}>Todos</button>
-        {closers.map((c) => <button key={c} type="button" style={color(c)} aria-pressed={solo.includes(c)} onClick={() => setSolo(solo.includes(c) ? solo.filter((x) => x !== c) : [...solo, c])}><i />{c} <span>{num(enRango.filter((x) => x.closer === c && !fuera(x)).length)}</span></button>)}
+        {activos.map((c) => <button key={c} type="button" style={color(c)} aria-pressed={solo.includes(c)} onClick={() => setSolo(solo.includes(c) ? solo.filter((x) => x !== c) : [...solo, c])}><i />{c} <span>{num(enRango.filter((x) => x.closer === c && !fuera(x)).length)}</span></button>)}
       </div>}
       {err && <p className="viejo" role="alert">{listo ? "No se pudo actualizar el calendario. Estás viendo la última lectura." : `No se pudo leer el calendario: ${err}`}</p>}
       {listo ? <>
