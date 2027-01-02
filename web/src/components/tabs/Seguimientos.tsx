@@ -1,11 +1,33 @@
-import { useMemo, useState } from "react";
-import { ETAPA_CORTA, ETAPAS_SEGUIMIENTO, seguimientos, topObjeciones, type DashDatos, type Filtros } from "../../lib/metricas";
+// Seguimientos. 02-01-2027 (Agustín): P5, P3 y P1 son la lista de trabajo de cada closer, no etapas que se miran en el pipeline.
+// Se filtra por closer, se agrega a alguien que no vino por agenda y se cambia nivel o fecha ahí mismo. Guarda en GHL (función seguimientos).
+import { useEffect, useMemo, useState } from "react";
+import { llamar } from "../../lib/fathom";
+import { ETAPAS_SEGUIMIENTO, seguimientos, topObjeciones, type DashDatos, type Filtros } from "../../lib/metricas";
 import { Barras, C, ChipTier, Panel, Seg, Tabla, fecha, ghlContacto, num, pct } from "../ui";
+
+const NIVEL: Record<string, string> = { "P5 - Compra este mes": "P5", "P3 - Interés pero no puede ahora": "P3", "P1 - No tiene interés en este momento": "P1" };
+const ETAPA_DE: Record<string, string> = Object.fromEntries(Object.entries(NIVEL).map(([e, n]) => [n, e]));
+const TXT: Record<string, string> = { P5: "P5 · Caliente", P3: "P3 · A futuro", P1: "P1 · No interesado" };
+const ver = (e: string) => TXT[NIVEL[e]] ?? e;
+const CLOSERS = ["Luca", "Ale"]; // los que tienen usuario en GHL (función seguimientos)
+interface Cambio { etapa?: string; proximo?: string | null }
 
 export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; setCloser: (c: string) => void }) {
   const [etapa, setEtapa] = useState<string>("Todos");
-  const todas = useMemo(() => seguimientos(d, f), [d, f]);
-  const sinCloser = useMemo(() => seguimientos(d, { ...f, closer: "Todos" }), [d, f]);
+  const [cambios, setCambios] = useState<Record<string, Cambio>>({});
+  const [agregar, setAgregar] = useState(false);
+  const [aviso, setAviso] = useState<{ error?: boolean; t: string } | null>(null);
+  // Lo recién guardado se ve al instante; la base lo confirma en el minuto siguiente
+  const dd = useMemo(() => ({ ...d, opps: d.opps.map((o) => { const c = cambios[o.id]; return c ? { ...o, etapa: c.etapa ?? o.etapa, proximo_seguimiento: c.proximo === undefined ? o.proximo_seguimiento : c.proximo } : o; }) }), [d, cambios]);
+  const editar = async (id: string, c: { nivel?: string; proximo?: string }) => {
+    const antes = cambios[id];
+    setAviso(null);
+    setCambios((x) => ({ ...x, [id]: { ...x[id], ...(c.nivel ? { etapa: ETAPA_DE[c.nivel] } : {}), ...(c.proximo !== undefined ? { proximo: c.proximo || null } : {})} }));
+    const { error } = await llamar("seguimientos", { accion: "editar", id, ...c });
+    if (error) { setAviso({ error: true, t: error }); setCambios((x) => { const y = { ...x }; if (antes) y[id] = antes; else delete y[id]; return y; }); }
+  };
+  const todas = useMemo(() => seguimientos(dd, f), [dd, f]);
+  const sinCloser = useMemo(() => seguimientos(dd, { ...f, closer: "Todos" }), [dd, f]);
   const filas = etapa === "Todos" ? todas : todas.filter((x) => x.etapa === etapa);
   const obj = useMemo(() => topObjeciones(d, new Set(filas.map((x) => x.persona))), [d, filas]);
   const closersM = [...new Set(sinCloser.map((x) => x.closer ?? "Sin closer"))].sort();
@@ -13,10 +35,12 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
 
   return (
     <div className="tab-col">
-      <Seg label="Etapa" value={etapa} onChange={setEtapa}
-        options={[["Todos", `Todos · ${todas.length}`], ...ETAPAS_SEGUIMIENTO.map((e) => [e, `${ETAPA_CORTA[e]} · ${todas.filter((x) => x.etapa === e).length}`] as const)] as const} />
+      <div className="sg-barra"><Seg label="Nivel" value={etapa} onChange={setEtapa}
+        options={[["Todos", `Todos · ${todas.length}`], ...ETAPAS_SEGUIMIENTO.map((e) => [e, `${ver(e)} · ${todas.filter((x) => x.etapa === e).length}`] as const)] as const} />
+        <button className="primary" onClick={() => setAgregar(true)}>Agregar lead</button></div>
+      {aviso && <p className={aviso.error ? "error" : "cd-ok"} role="status">{aviso.t}</p>}
       <div className="fila-70-30">
-        <Panel className="lleno" titulo={`Seguimientos · ${filas.length}`} extra={<span className="muted">Primero vencidos o sin fecha, después calientes, a futuro y no interesados</span>}>
+        <Panel className="lleno" titulo={`Seguimientos · ${filas.length}`} extra={<span className="muted">Cambia el nivel o la fecha aquí y queda en GHL. Primero, vencidos y sin fecha</span>}>
           <Tabla
             rows={filas}
             porPagina={12}
@@ -27,20 +51,22 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
               { k: "t", label: "Teléfono", get: (x) => { const u = ghlContacto(x.contact_id); return u ? <a href={u} target="_blank" rel="noreferrer">{x.telefono ?? "—"}</a> : x.telefono ?? "—"; } },
               { k: "c", label: "Closer", get: (x) => x.closer ?? "—" },
               { k: "ti", label: "Tier", get: (x) => <ChipTier t={x.tier} /> },
-              { k: "e", label: "Etapa", get: (x) => ETAPA_CORTA[x.etapa] ?? x.etapa },
+              { k: "e", label: "Nivel", get: (x) => (NIVEL[x.etapa]
+                ? <select className="sg-campo" aria-label={`Nivel de ${x.nombre ?? "lead"}`} value={NIVEL[x.etapa]} onChange={(e) => editar(x.id, { nivel: e.target.value })}>{Object.keys(TXT).map((n) => <option key={n} value={n}>{TXT[n]}</option>)}</select>
+                : ver(x.etapa)) },
               { k: "m", label: "Motivo", align: "l", get: (x) => <span className="recorte" title={x.motivo ?? ""}>{x.motivo ?? "—"}</span> },
               { k: "f", label: "Llamada", get: (x) => fecha(x.fecha_llamada) },
-              { k: "pr", label: "Próximo seguimiento", get: (x) => (x.estado === "sin fecha" ? "Sin fecha" : x.estado === "hoy" ? "Vence hoy" : fecha(x.proximo)), cls: (x) => `estado-${x.estado.replace(" ", "-")}` },
+              { k: "pr", label: "Próximo seguimiento", get: (x) => <Fecha key={`${x.id}${x.proximo}`} valor={x.proximo} nombre={x.nombre} guardar={(v) => editar(x.id, { proximo: v })} />, cls: (x) => `estado-${x.estado.replace(" ", "-")}` },
               { k: "d", label: "Días en etapa", get: (x) => num(x.dias_en_etapa) },
             ]}
             vacio="Sin leads en seguimiento con estos filtros"
           />
         </Panel>
         <div className="tab-col">
-          <Panel titulo="Closer × etapa">
+          <Panel titulo="Closer × nivel">
             <div className="tabla-scroll">
               <table className="t2 matriz">
-                <thead><tr><th className="l">Closer</th>{ETAPAS_SEGUIMIENTO.map((e) => <th key={e}>{ETAPA_CORTA[e]}</th>)}<th>Total</th></tr></thead>
+                <thead><tr><th className="l">Closer</th>{ETAPAS_SEGUIMIENTO.map((e) => <th key={e}>{ver(e)}</th>)}<th>Total</th></tr></thead>
                 <tbody>
                   {closersM.map((c) => (
                     <tr key={c}>
@@ -60,6 +86,48 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
             <p className="nota">{obj.total} leads de la tabla con motivo cargado en GHL (Motivo de pérdida · Motivo de no venta · Razón de seguimiento).</p>
           </Panel>
         </div>
+      </div>
+      {agregar && <Agregar fijo={d.closer_fijo} sugerido={f.closer} onClose={() => setAgregar(false)} onListo={(t) => { setAgregar(false); setAviso({ t }); }} />}
+    </div>
+  );
+}
+
+// Guarda al salir del campo, no con cada tecla
+function Fecha({ valor, nombre, guardar }: { valor: string | null; nombre: string | null; guardar: (v: string) => void }) {
+  const [v, setV] = useState(valor?.slice(0, 10) ?? "");
+  const listo = () => { if (v !== (valor?.slice(0, 10) ?? "")) guardar(v); };
+  return <input className="sg-campo" type="date" aria-label={`Próximo seguimiento de ${nombre ?? "lead"}`} value={v} onChange={(e) => setV(e.target.value)} onBlur={listo} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
+}
+
+function Agregar({ fijo, sugerido, onClose, onListo }: { fijo: string | null; sugerido: string; onClose: () => void; onListo: (t: string) => void }) {
+  const [x, setX] = useState({ nombre: "", telefono: "", email: "", nivel: "P5", closer: fijo ?? (CLOSERS.includes(sugerido) ? sugerido : ""), proximo: "", nota: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const campo = (k: keyof typeof x) => ({ value: x[k], onChange: (e: { target: { value: string } }) => setX({ ...x, [k]: e.target.value }) });
+  useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setErr(null);
+    const { data, error } = await llamar<{ existia: boolean }>("seguimientos", { accion: "crear", ...x });
+    setBusy(false);
+    if (error) { setErr(error); return; }
+    onListo(data?.existia ? `${x.nombre} ya estaba en GHL: quedó en ${x.nivel}. Se actualiza aquí en un minuto.` : `${x.nombre} quedó en GHL como ${x.nivel}. Aparece aquí en un minuto.`);
+  };
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="drawer cp" role="dialog" aria-label="Agregar lead">
+        <header><h2>Agregar lead</h2><button className="link" onClick={onClose}>Cerrar</button></header>
+        <form className="sg-form" onSubmit={enviar}>
+          <label>Nombre<input {...campo("nombre")} required autoFocus /></label>
+          <label>Teléfono, con código de país<input type="tel" placeholder="+1 305 555 0100" {...campo("telefono")} required /></label>
+          <label>Nivel<select {...campo("nivel")}>{Object.keys(TXT).map((n) => <option key={n} value={n}>{TXT[n]}</option>)}</select></label>
+          {!fijo && <label>Closer<select {...campo("closer")} required><option value="" disabled>Elegir</option>{CLOSERS.map((c) => <option key={c}>{c}</option>)}</select></label>}
+          <label>Próximo seguimiento<input type="date" {...campo("proximo")} /></label>
+          <label>Email (opcional)<input type="email" {...campo("email")} /></label>
+          <label>Nota (opcional)<textarea rows={3} {...campo("nota")} /></label>
+          {err && <p className="error" role="alert">{err}</p>}
+          <button className="primary" disabled={busy}>{busy ? "Guardando…" : "Guardar en GHL"}</button>
+        </form>
       </div>
     </div>
   );

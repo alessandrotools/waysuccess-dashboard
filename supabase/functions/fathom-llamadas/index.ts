@@ -6,7 +6,7 @@
 // 2) {accion:"info", token} y {accion:"conectar", token, api_key}: la página donde cada closer conecta su cuenta.
 //    La clave de API se usa una vez para crear el webhook y NO se guarda.
 //
-// No escribe en GHL, no usa IA y no manda mensajes (a diferencia de comercial-auto, que queda sin tocar).
+// No escribe en GHL, no usa IA y no manda mensajes: de cargar el CRM con lo que se dijo se encarga llamada-auto (02-01-2027).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const URL_SB = Deno.env.get("SUPABASE_URL")!;
@@ -38,13 +38,18 @@ async function webhook(req: Request) {
   for (const h of hooks ?? []) if (await firmaValida(h.secret, `${id}.${ts}.${body}`, firma)) { persona = h.persona; break; }
   if (!persona) return json({ error: "firma inválida" }, 401);
 
-  const m = JSON.parse(body);
+  const r = await guardar(JSON.parse(body), persona);
+  return "error" in r ? json({ error: r.error }, 500) : json({ ok: true });
+}
+
+// deno-lint-ignore no-explicit-any
+async function guardar(m: any, persona: string): Promise<{ lead: boolean } | { error: string }> {
   const inicio = m.recording_start_time ?? m.scheduled_start_time ?? m.created_at;
   // Con un Gmail personal Fathom puede marcar a todos como externos: se saca al propio closer y a los correos de la empresa.
   const yo = String(m.recorded_by?.email ?? "").toLowerCase();
   const emails = (m.calendar_invitees ?? []).map((i: { email?: string }) => String(i.email ?? "").trim().toLowerCase()).filter((e: string) => e && e !== yo && !PROPIO.test(e));
   const { data: lead, error: el } = await sb.rpc("fathom_ubicar", { p_persona: persona, p_inicio: m.scheduled_start_time ?? inicio, p_emails: emails });
-  if (el) return json({ error: "no se pudo ubicar al lead" }, 500);
+  if (el) return { error: "no se pudo ubicar al lead" };
   const es = !!lead?.contact_id;
   const { error } = await sb.from("fathom_calls").upsert({
     id: String(m.recording_id ?? m.url), persona, inicio, fin: m.recording_end_time ?? null,
@@ -56,8 +61,32 @@ async function webhook(req: Request) {
     contact_id: lead?.contact_id ?? null, cita_id: lead?.cita_id ?? null, lead_nombre: lead?.nombre ?? null,
     estado: es ? "guardada" : "sin_lead", error: null,
   });
-  if (error) return json({ error: "no se pudo guardar" }, 500);
-  return json({ ok: true });
+  if (error) return { error: "no se pudo guardar" };
+  return { lead: es };
+}
+
+// Al conectar, con la clave todavía en la mano, se traen las grabaciones de los últimos 14 días (02-01-2027). Sirve de prueba:
+// si no hay ninguna, el closer se entera en el momento de que su Fathom no está grabando.
+async function recientes(key: string, persona: string) {
+  const { data: yo } = await sb.from("dashboard_members").select("email").eq("closer_name", persona).maybeSingle();
+  // deno-lint-ignore no-explicit-any
+  const todas: any[] = [];
+  let cursor = "";
+  for (let i = 0; i < 6; i++) {
+    const q = new URLSearchParams({ created_after: new Date(Date.now() - 14 * 864e5).toISOString(), include_transcript: "true", include_summary: "true", ...(cursor ? { cursor } : {}) });
+    const r = await fetch(`${FATHOM}/meetings?${q}`, { headers: { "X-Api-Key": key } });
+    if (!r.ok) { console.error("meetings", r.status); return null; }
+    const j = await r.json();
+    todas.push(...(j.items ?? []));
+    cursor = j.next_cursor ?? "";
+    if (!cursor) break;
+  }
+  // En una cuenta de equipo la lista puede traer grabaciones de otros: se dejan solo las suyas.
+  const de = (m: { recorded_by?: { email?: string } }) => String(m.recorded_by?.email ?? "").toLowerCase();
+  const mias = new Set(todas.map(de)).size > 1 ? todas.filter((m) => de(m) === String(yo?.email ?? "").toLowerCase()) : todas;
+  let leads = 0;
+  for (const m of mias) { const r = await guardar(m, persona); if ("lead" in r && r.lead) leads++; }
+  return { grabaciones: mias.length, leads };
 }
 
 async function conexion(token: unknown) {
@@ -84,7 +113,7 @@ async function conectar(token: unknown, clave: unknown) {
   await sb.from("fathom_conexiones").update({ usado_at: ahora, conectado_at: ahora, webhook_id: String(j.id), updated_at: ahora }).eq("token", token as string);
   // Si ya tenía una conexión anterior en la misma cuenta, se borra para que no lleguen repetidas.
   if (c.webhook_id && c.webhook_id !== String(j.id)) await fetch(`${FATHOM}/webhooks/${c.webhook_id}`, { method: "DELETE", headers: { "X-Api-Key": key } }).catch(() => null);
-  return json({ ok: true, persona: c.persona });
+  return json({ ok: true, persona: c.persona, recientes: await recientes(key, c.persona).catch((e) => { console.error(String(e).slice(0, 200)); return null; }) });
 }
 
 Deno.serve(async (req) => {

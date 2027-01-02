@@ -296,3 +296,11 @@ table.t2 a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
   .cal-ld h3 { margin: 8px 0 8px; font-size: 16px; }
   .cal-d { min-height: 62px; padding: 0; } .cal-n { width: 100%; min-height: 36px; padding: 4px 6px; display: flex; justify-content: space-between; border-radius: 0; } .cal-n em { font-style: normal; font-weight: 500; color: var(--muted); } .cal-d.hoy .cal-n em { color: #fff; } .cal-p { display: flex; flex-wrap: wrap; gap: 3px; padding: 2px 6px 6px; pointer-events: none; }
 }
+
+/* 02-01-2027: lista de seguimiento P5 / P3 / P1, editable y abierta también dentro de GHL */
+.app.embed { display: block; padding-bottom: 0; } .app.embed .menu { display: none; } .app.embed .lienzo { padding: 14px 16px 30px; }
+.sg-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .sg-barra .primary { margin-left: auto; }
+.t2 .sg-campo { font: inherit; font-size: 13px; color: var(--text); background: #fff; border: 1px solid var(--axis); border-radius: 8px; padding: 5px 8px; height: 32px; color-scheme: light; }
+.sg-form { display: grid; gap: 12px; } .sg-form label { display: grid; gap: 5px; font-weight: 600; }
+.sg-form input, .sg-form select, .sg-form textarea { font: inherit; font-weight: 400; width: 100%; color: var(--text); background: #fff; border: 1px solid var(--axis); border-radius: 8px; padding: 9px 11px; color-scheme: light; }
+@media (max-width: 720px) { .sg-form input, .sg-form select, .sg-form textarea, .t2 .sg-campo { font-size: 16px; } .sg-barra .primary { margin-left: 0; width: 100%; } }

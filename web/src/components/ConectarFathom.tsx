@@ -12,7 +12,7 @@ export function ConectarFathom({ token }: { token: string }) {
   const [clave, setClave] = useState("");
   const [privado, setPrivado] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [listo, setListo] = useState(false);
+  const [listo, setListo] = useState<{ recientes: { grabaciones: number; leads: number } | null } | null>(null);
   useEffect(() => {
     let vivo = true;
     fathom<Info>({ accion: "info", token }).then(({ data, error }) => { if (vivo) { setInfo(data); setErr(error); } });
@@ -21,14 +21,17 @@ export function ConectarFathom({ token }: { token: string }) {
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
-    const { error } = await fathom({ accion: "conectar", token, api_key: clave.trim() });
+    const { data, error } = await fathom<{ recientes: { grabaciones: number; leads: number } | null }>({ accion: "conectar", token, api_key: clave.trim() });
     setBusy(false); setErr(error);
-    if (!error) { setClave(""); setListo(true); }
+    if (!error) { setClave(""); setListo({ recientes: data?.recientes ?? null }); }
   };
   if (!info) return <div className="center"><p className={err ? "error" : "muted"}>{err ?? "Cargando…"}</p></div>;
   if (listo) return (
     <div className="center"><div className="card fc"><h1>Listo, {info.persona}</h1>
-      <p>Tu Fathom quedó conectado. Desde ahora, cada llamada de venta que grabes aparece sola en el dashboard cuando Fathom termina de procesarla.</p>
+      <p>Tu Fathom quedó conectado. Desde ahora, cada llamada de venta que grabes aparece sola en el dashboard y se carga en GHL cuando Fathom termina de procesarla.</p>
+      {listo.recientes && (listo.recientes.grabaciones
+        ? <p>Encontré {listo.recientes.grabaciones} {listo.recientes.grabaciones === 1 ? "grabación" : "grabaciones"} de los últimos 14 días, {listo.recientes.leads} con leads.</p>
+        : <p className="error">Tu cuenta no tiene ninguna grabación de los últimos 14 días. Si tuviste llamadas, Fathom no las está grabando: revisa que conectaste el calendario donde te llegan y que elegiste «All Meetings».</p>)}
       <p>En tu próxima llamada, deja entrar a «Fathom Notetaker» cuando pida acceso y avísale al lead que la llamada se graba.</p></div></div>
   );
   if (info.usado || info.vencido) return <div className="center"><div className="card fc"><h1>{info.usado ? "Este enlace ya se usó" : "Este enlace venció"}</h1><p>Si necesitas conectar Fathom otra vez, pídele un enlace nuevo a Agustín.</p></div></div>;

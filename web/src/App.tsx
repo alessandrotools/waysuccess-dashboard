@@ -20,6 +20,9 @@ import { CentroComercial } from "./components/CentroComercial";
 import { ConectarFathom } from "./components/ConectarFathom";
 import { CrearClave } from "./components/CrearClave";
 
+// 02-01-2027: «Seguimientos» se abre dentro de GHL con ?tab=seguimientos&embed=1, sin el menú del dashboard
+const EMBED = new URLSearchParams(location.search).has("embed");
+
 export default function App() {
   const token = location.hash.match(/^#fathom=([a-f0-9]{40,})$/)?.[1]; // enlace personal de cada closer: no pide entrar al dashboard
   const clave = location.hash.match(/^#clave=([a-f0-9]{64})$/)?.[1]; // enlace personal para crear la contraseña
@@ -162,7 +165,7 @@ export function Dashboard({ email }: { email: string }) {
   // Closer: solo sus números (Equipo filtrado a él) + sus seguimientos y cobranza. Laura (finanzas): lo operativo,
   // hasta que Rod lo monte en su project tracker.
   const PORROL: Record<string, Tab[]> = {
-    owner: vistaTotal ? ["resumen", "oferta", "diario", "equipo", "ads", "funnel", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
+    owner: vistaTotal ? ["resumen", "oferta", "diario", "equipo", "seguimientos", "ads", "funnel", "organico"] : ["resumen"], // 26-11: Orgánico = atribución por pieza; vista total solo Agustín
     closer: ["diario", "equipo", "seguimientos", "cobranza"],
     finanzas: ["diario", "equipo", "seguimientos", "metas", "cobranza"],
   };
@@ -178,7 +181,7 @@ export function Dashboard({ email }: { email: string }) {
   // Sincroniza la URL
   useEffect(() => {
     const q = new URLSearchParams();
-    q.set("tab", tab); q.set("p", preset);
+    q.set("tab", tab); q.set("p", preset); if (EMBED) q.set("embed", "1");
     if (preset === "custom") { q.set("desde", from); q.set("hasta", to); }
     if (f.closer !== "Todos") q.set("closer", f.closer);
     if (f.tier !== "Todos") q.set("tier", f.tier);
@@ -264,7 +267,7 @@ export function Dashboard({ email }: { email: string }) {
   return (
     <TierContext.Provider value={tiers}>
     <PaletaContext.Provider value={escala(BASE[tab])}>
-    <div className="app" data-tab={tab} style={varsPestana(tab) as React.CSSProperties}>
+    <div className={`app ${EMBED ? "embed" : ""}`} data-tab={tab} style={varsPestana(tab) as React.CSSProperties}>
       <aside className="menu">
         <span className="marca"><Logo /></span>
         <nav role="tablist" aria-label="Sección">
@@ -280,7 +283,7 @@ export function Dashboard({ email }: { email: string }) {
       <div className="lienzo">
       <header>
         <div className="barra-2">
-          {!SIN_PERIODO.includes(tab) && periodo}
+          {!SIN_PERIODO.includes(tab) && tab !== "seguimientos" && periodo}
           {/* Comercial tiene sus propios filtros en cada vista; en Funnel la visita todavía no tiene closer ni tier */}
           {tab !== "diario" && tab !== "funnel" && <span className="fl-grupo">
             {!d?.closer_fijo && <select className={`fl ${f.closer !== "Todos" ? "on" : ""}`} aria-label="Closer" value={f.closer === "Todos" ? "" : f.closer} onChange={(e) => setF({ ...f, closer: e.target.value })}><option value="" disabled hidden>Closer</option><option value="Todos">Todos</option>{opts.closers.map((c) => <option key={c}>{c}</option>)}</select>}
