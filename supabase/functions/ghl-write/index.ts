@@ -5,6 +5,7 @@
 // "$contact" en el body de una op se reemplaza por el id del contacto devuelto por el último /contacts/upsert.
 // Notas: GET/POST /contacts/{id}/notes y /calendars/appointments/{id}/notes (solo agregan, no pisan nada); lectura GET /contacts/{id}/appointments.
 // Lectura GET /opportunities/{id} (para leer antes/después de un PUT que solo manda customFields).
+// PUT /calendars/events/appointments/{id}: mover una cita de hora o de closer; siempre con toNotify:false (no manda avisos al lead).
 // DELETE /contacts/{id}: solo ids listados en public.ghl_borrar_contactos (con respaldo); marca borrado_at y la respuesta.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -13,6 +14,7 @@ const GHL = Deno.env.get("GHL_PIT_TOKEN")!;
 const LOC = Deno.env.get("GHL_LOCATION_ID")!;
 const H = { Authorization: `Bearer ${GHL}`, Version: "2021-07-28", Accept: "application/json", "Content-Type": "application/json" };
 const API = "https://services.leadconnectorhq.com";
+const CITA = /^\/calendars\/events\/appointments\/[A-Za-z0-9]+$/;
 const allowed = (m: string, p: string) =>
   ((m === "PUT" || m === "GET") && /^\/opportunities\/[A-Za-z0-9]+$/.test(p)) || (m === "POST" && p === "/opportunities/") ||
   (m === "POST" && p === "/contacts/upsert") || (m === "GET" && p === `/locations/${LOC}/customFields?model=contact`) ||
@@ -20,7 +22,7 @@ const allowed = (m: string, p: string) =>
   ((m === "GET" || m === "POST") && /^\/contacts\/[A-Za-z0-9]+\/notes$/.test(p)) ||
   ((m === "GET" || m === "POST") && /^\/calendars\/appointments\/[A-Za-z0-9]+\/notes$/.test(p)) ||
   (m === "GET" && /^\/contacts\/[A-Za-z0-9]+\/appointments$/.test(p)) ||
-  (m === "PUT" && p === "/calendars/7SNm0NGnthgEIWCbOf05") || (m === "POST" && p === `/locations/${LOC}/customFields`);
+  (m === "PUT" && CITA.test(p)) || (m === "PUT" && p === "/calendars/7SNm0NGnthgEIWCbOf05") || (m === "POST" && p === `/locations/${LOC}/customFields`);
 
 Deno.serve(async (req) => {
   const { data: ok } = await sb.rpc("check_sync_key", { k: req.headers.get("x-sync-key") });
@@ -46,7 +48,8 @@ Deno.serve(async (req) => {
     let body = op.body;
     if (contactId && body) body = JSON.parse(JSON.stringify(body).replaceAll('"$contact"', JSON.stringify(contactId)));
     if (op.method === "POST" && (op.path === "/opportunities/" || op.path === "/contacts/upsert")) body = { locationId: LOC, ...body };
-    const hdr = op.path.startsWith("/calendars/appointments/") ? { ...H, Version: "2021-04-15" } : H;
+    if (CITA.test(op.path)) body = { ...body, toNotify: false };
+    const hdr = op.path.startsWith("/calendars/appointments/") || CITA.test(op.path) ? { ...H, Version: "2021-04-15" } : H;
     const r = await fetch(API + op.path, { method: op.method, headers: hdr, body: op.method === "GET" ? undefined : JSON.stringify(body) });
     let t = await r.text();
     // Lectura de usuarios: solo lo necesario para identificarlos y ver si tienen "solo datos asignados".

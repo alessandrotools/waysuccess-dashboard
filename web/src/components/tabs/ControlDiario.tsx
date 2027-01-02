@@ -6,6 +6,10 @@ import type { DatosOferta } from "../../lib/oferta";
 import { FormLlamada } from "./Gestion";
 import { EnVivo } from "./EnVivo";
 
+/** 02-01-2027 (Agustín): quienes salieron no se nombran en la pantalla. Sus llamadas pasadas siguen contando, como «Equipo anterior» */
+const SALIERON = new Set(["Carlos", "Natalia", "Carmenza", "Diana", "Jenny", "Mileces", "Sin closer"]);
+export const sinBajas = <T extends { closer: string }>(xs: T[]): T[] => xs.map((x) => (SALIERON.has(x.closer) ? { ...x, closer: "Equipo anterior" } : x));
+
 export interface Tramo { tramo: "dia" | "sem" | "serie" | "sem_ant" | "mes"; clave: string; citas: number; asistio: number; no_vino: number; sin_resultado: number; por_venir: number; oferta: number; oferta_sin_dato: number; cierres: number; sin_fecha: number; pidio_pago: number; pago_sin_dato: number }
 export interface Llamada {
   id: string; contact_id: string; nombre: string; inicio: string; closer: string; producto: string; ingresos: string | null;

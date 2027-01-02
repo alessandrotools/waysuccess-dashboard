@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { rpcReintento } from "../../lib/supabase";
 import { tiempo } from "../../lib/format";
 import { Kpi, ghlContacto, num, pct } from "../ui";
-import type { Llamada, Tramo } from "./ControlDiario";
+import { sinBajas, type Llamada, type Tramo } from "./ControlDiario";
 import { META, guardar } from "./Gestion";
 import { CalendarioClosers } from "./CalendarioClosers";
 
@@ -71,7 +71,7 @@ export function EnVivo({ recarga, cargar }: { recarga: number; cargar: (x: Llama
   const pedir = useCallback(async (recalcular: boolean) => {
     const { data, error } = await rpcReintento<Vivo>("control_en_vivo", { p_recalcular: recalcular });
     setErr(error?.message ?? null);
-    if (data) { setV(data); setDesfase(+new Date(data.ahora) - Date.now()); }
+    if (data) { setV({ ...data, llamadas: sinBajas(data.llamadas), proximas: sinBajas(data.proximas), esperando: sinBajas(data.esperando) }); setDesfase(+new Date(data.ahora) - Date.now()); }
     setListo(true);
   }, []);
   useEffect(() => { pedir(recarga > 0); }, [recarga, pedir]);

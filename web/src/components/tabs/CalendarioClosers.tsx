@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { rpcReintento } from "../../lib/supabase";
 import { Seg, ghlContacto, num } from "../ui";
-import type { Llamada } from "./ControlDiario";
+import { sinBajas, type Llamada } from "./ControlDiario";
 
 interface Cita {
   id: string; contact_id: string; nombre: string; inicio: string; closer: string; ingresos: string | null; nicho: string | null; etapa: string | null;
@@ -14,7 +14,7 @@ type Vista = "dia" | "semana" | "mes";
 
 const TZ = "America/Santiago", HORA = 36e5, ALTO = 98; // cada llamada dura una hora; ALTO = píxeles por hora
 // Un color fijo por closer, que no se repite con rojo, ámbar ni verde (en el tablero significan algo)
-const COLOR: Record<string, string> = { Ale: "#22343b", Luca: "#1f66b0", Natalia: "#7a3fa8", Carlos: "#0b7480", Laura: "#a83a72", "Agustín": "#5a5f1e" };
+const COLOR: Record<string, string> = { Ale: "#22343b", Luca: "#1f66b0", Laura: "#a83a72", "Agustín": "#5a5f1e" };
 const color = (c: string) => ({ "--c": COLOR[c] ?? "#5d7078" }) as CSSProperties;
 const hora = (s: string) => new Date(s).toLocaleTimeString("es", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const hasta = (s: string) => hora(new Date(+new Date(s) + HORA).toISOString());
@@ -85,7 +85,7 @@ export function CalendarioClosers({ recarga, ahora, cargar }: { recarga: number;
     const { data, error } = await rpcReintento<DatosCal>("control_calendario", { p_desde: desde, p_hasta: fondo, p_recalcular: recalcular });
     if (!vivo()) return;
     setErr(error?.message ?? null);
-    if (data) setD({ ...data, mes: desde });
+    if (data) setD({ ...data, citas: sinBajas(data.citas), mes: desde });
   }, [desde, fondo]);
   useEffect(() => {
     let v = true; const vivo = () => v;
