@@ -22,7 +22,8 @@ const allowed = (m: string, p: string) =>
   ((m === "GET" || m === "POST") && /^\/contacts\/[A-Za-z0-9]+\/notes$/.test(p)) ||
   ((m === "GET" || m === "POST") && /^\/calendars\/appointments\/[A-Za-z0-9]+\/notes$/.test(p)) ||
   (m === "GET" && /^\/contacts\/[A-Za-z0-9]+\/appointments$/.test(p)) ||
-  (m === "PUT" && CITA.test(p)) || (m === "PUT" && p === "/calendars/7SNm0NGnthgEIWCbOf05") || (m === "POST" && p === `/locations/${LOC}/customFields`);
+  (m === "PUT" && CITA.test(p)) || (m === "PUT" && p === "/calendars/7SNm0NGnthgEIWCbOf05") || (m === "POST" && p === `/locations/${LOC}/customFields`) ||
+  (m === "PUT" && p === `/locations/${LOC}/customFields/Zx82M03hxVfg98NtIvGD`); // opciones de la pregunta de nicho (body: { name, options })
 
 Deno.serve(async (req) => {
   const { data: ok } = await sb.rpc("check_sync_key", { k: req.headers.get("x-sync-key") });
